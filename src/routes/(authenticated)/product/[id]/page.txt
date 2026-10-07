@@ -1,0 +1,3071 @@
+<script>
+    import { onMount } from 'svelte';
+    import { page } from '$app/stores';
+    import { api } from '$lib/api';
+    const ACTIVITY_TYPES = {
+        1: 'Material',
+        2: 'Process',
+        3: 'Assembly',
+        4: 'Packaging',
+        5: 'Distribution',
+        6: 'Use',
+        7: 'End-of-Life'
+    };
+
+    // Keep the same visual language already used by the page.
+    // These are only fallback colors because the backend response
+    // does not currently return presentation colors.
+    const PHASE_COLORS = {
+        1: [65, 93, 135],     // Material — matte blue
+        2: [72, 119, 82],     // Process — matte green
+        3: [111, 82, 145],    // Assembly — matte violet
+        4: [190, 126, 45],    // Packaging — matte orange
+        5: [174, 72, 72],     // Distribution — matte red
+        6: [55, 126, 137],    // Use — matte teal
+        7: [105, 116, 130]    // End-of-Life — matte slate
+    };
+
+    // PEF 3.1 / PEFCR indicator catalogue used by the indicator breakdown UI.
+    // For each pipeline item's `impact[indicatorKey]`, the backend now sends:
+    //   [0] = normalized μPt score
+    //   [1] = raw characterized value in the indicator's native unit
+    const PEF_INDICATORS = [
+        { key: 'climate_change', label: 'Climate change', impactUnit: 'kgCO₂e', color: '#7779a3' },
+        { key: 'particulate_matter', label: 'Particulate matter', impactUnit: 'dis.inc.', color: '#a5587b' },
+        { key: 'resource_use_fossils', label: 'Fossil resource use', impactUnit: 'MJ', color: '#906e74' },
+        { key: 'resource_use_minerals_metals', label: 'Mineral and metal resource use', impactUnit: 'kgSbe', color: '#78a1b7' },
+        { key: 'acidification', label: 'Acidification', impactUnit: 'molH⁺e', color: '#b29ace' },
+        { key: 'water_use', label: 'Water use', impactUnit: 'm3Weq', color: '#6b4d61' },
+        { key: 'photochemical_ozone_formation', label: 'Photochemical ozone formation', impactUnit: 'kgNMVOCe', color: '#738b8a' },
+        { key: 'terrestrial_eutrophication', label: 'Terrestrial eutrophication', impactUnit: 'molNe', color: '#4d4d82' },
+        { key: 'ecotoxicity_freshwater', label: 'Eco-toxicity: freshwater', impactUnit: 'CTUe', color: '#718f87' },
+        { key: 'human_toxicity_cancer', label: 'Human toxicity - carcinogenic', impactUnit: 'CTUhtc', color: '#c95d64' },
+        { key: 'marine_eutrophication', label: 'Marine eutrophication', impactUnit: 'kgNe', color: '#aa8d90' },
+        { key: 'freshwater_eutrophication', label: 'Freshwater eutrophication', impactUnit: 'kgPe', color: '#d1aa66' },
+        { key: 'human_toxicity_non_cancer', label: 'Human toxicity - non-carcinogenic', impactUnit: 'CTUhtn', color: '#b9927c' },
+        { key: 'ionising_radiation', label: 'Ionizing radiation', impactUnit: 'kBqU235e', color: '#c27443' },
+        { key: 'land_use', label: 'Land use', impactUnit: 'Pts', color: '#767b5c' },
+        { key: 'ozone_depletion', label: 'Ozone depletion', impactUnit: 'kgCFC11e', color: '#8b917c' }
+    ];
+
+    let product = $state({
+        name: "Loading...",
+        category: "...",
+        brand: "...",
+        skusMeasured: 0,
+        massGrams: 0,
+        totalImpact: 0,
+        impactUnit: "kg CO₂eq",
+        lifecycleBreakdown: [],
+        pefIndicatorBreakdown: [],
+        components: []
+    });
+
+    let filters = $state({
+        factories: [],
+        periods: [],
+        skus: []
+    });
+
+    let isHydrated = $state(false);
+    let loadError = $state('');
+    let activeTab = $state('impact');
+
+    let showShareModal = $state(false);
+
+    let shareLoading = $state(false);
+    let shareUpdating = $state(false);
+    let shareError = $state('');
+
+    let copied = $state(false);
+
+    let shareData = $state({
+        isPublished: false,
+        publicUrl: null,
+        token: null,
+        publishedAt: null
+    });
+
+    let selectedFramework = $state(
+        $page.url.searchParams.get('framework') || 'CO₂eq (PEFCR)'
+    );
+
+    let selectedSku = $state('all');
+    let selectedPeriod = $state('all');
+    let selectedFactory = $state('all');
+
+    let showPefDetails = $state(false);
+
+    let isPefFramework = $derived(
+        selectedFramework === 'PEF (PEFCR)'
+    );
+
+    function asNumber(value, fallback = 0) {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : fallback;
+    }
+
+    function formatNumber(value, maximumFractionDigits = 3) {
+        const number = asNumber(value);
+
+        return new Intl.NumberFormat(undefined, {
+            maximumFractionDigits
+        }).format(number);
+    }
+
+    function formatIndicatorImpact(value) {
+        const number = asNumber(value);
+
+        if (number === 0) return '0';
+
+        const absolute = Math.abs(number);
+
+        if (absolute > 0 && absolute < 0.001) {
+            return number.toExponential(2).replace('e+', 'e');
+        }
+
+        return formatNumber(number, 3);
+    }
+
+    function getImpactTotal(impact) {
+        if (typeof impact === 'number') {
+            return asNumber(impact);
+        }
+
+        if (impact && typeof impact === 'object') {
+            return asNumber(
+                impact.Total ??
+                impact.total ??
+                impact.value ??
+                impact.score
+            );
+        }
+
+        return asNumber(impact);
+    }
+
+    function getPhaseColor(activityType) {
+        return PHASE_COLORS[activityType] || [241, 245, 249];
+    }
+
+    function getActivityLabel(item) {
+        return (
+            item.activityTypeName ||
+            ACTIVITY_TYPES[item.activityType] ||
+            'Unknown'
+        );
+    }
+
+    function groupPipelineItems(pipelineItems = []) {
+        const grouped = new Map();
+
+        const sortedItems = [...pipelineItems].sort(
+            (a, b) => asNumber(a.sequence) - asNumber(b.sequence)
+        );
+
+        for (const item of sortedItems) {
+            const typeId = asNumber(item.activityType, 0);
+
+            if (!grouped.has(typeId)) {
+                grouped.set(typeId, {
+                    type: getActivityLabel(item),
+                    activityType: typeId,
+                    color: getPhaseColor(typeId),
+                    items: []
+                });
+            }
+
+            grouped.get(typeId).items.push({
+                id: item.id,
+                activityId: item.activityId,
+                activityType: item.activityType,
+                activityTypeName: item.activityTypeName,
+                label: item.activityName,
+                origin: item.origin || '—',
+                quantity: item.quantity,
+                uom: item.uom,
+                impact: item.impact,
+                impactTotal: getImpactTotal(item.impact),
+                impactUnit: item.impactUnit
+            });
+        }
+
+        return Array.from(grouped.values());
+    }
+
+    function normalizeComponent(component) {
+        return {
+            ...component,
+
+            // Backend field
+            partName: component.partName,
+
+            // Keep backend naming but normalize numeric usage
+            weightPercentage: asNumber(component.weightPercentage),
+            partMassGrams: asNumber(component.partMassGrams),
+            lossRatio: asNumber(component.lossRatio),
+
+            // Frontend-compatible nested representation
+            steps: groupPipelineItems(component.pipelineItems),
+
+            // In the PEF payload each row's `impact` is an object and
+            // `impact.Total` is the row-level μPt contribution.
+            totalPartImpact: (component.pipelineItems || []).reduce(
+                (total, item) => total + getImpactTotal(item.impact),
+                0
+            )
+        };
+    }
+
+    function normalizeResponse(data) {
+        const variant = data?.activeVariant || {};
+        const backendFilters = data?.filters || {};
+
+        filters = {
+            factories: Array.isArray(backendFilters.factories)
+                ? backendFilters.factories
+                : [],
+            periods: Array.isArray(backendFilters.periods)
+                ? backendFilters.periods
+                : [],
+            skus: Array.isArray(backendFilters.skus)
+                ? backendFilters.skus
+                : []
+        };
+
+        product = {
+            name: data?.meta?.name || 'Unknown product',
+            category: data?.meta?.category || '—',
+            brand: data?.meta?.brand || '—',
+
+            // Number of available SKUs rather than treating the SKU string
+            // itself as the number of measured SKUs.
+            skusMeasured: filters.skus.length || (variant.sku ? 1 : 0),
+
+            massGrams: asNumber(variant.massGrams),
+            totalImpact: asNumber(variant.totalImpact),
+
+            // The attached PEF payload's variant-level unit is still
+            // `kg CO₂eq`, while the row totals are explicitly μPt.
+            impactUnit: selectedFramework === 'PEF (PEFCR)'
+                ? 'μPt'
+                : (variant.impactUnit || 'kg CO₂eq'),
+
+            lifecycleBreakdown: Array.isArray(variant.lifecycleBreakdown)
+                ? variant.lifecycleBreakdown
+                : [],
+
+            pefIndicatorBreakdown: Array.isArray(
+                variant.pefIndicatorBreakdown
+            )
+                ? variant.pefIndicatorBreakdown
+                : (
+                    Array.isArray(data?.pefIndicatorBreakdown)
+                        ? data.pefIndicatorBreakdown
+                        : []
+                ),
+
+            components: Array.isArray(variant.components)
+                ? variant.components.map(normalizeComponent)
+                : []
+        };
+
+        // Ensure the currently active variant appears in the selectors.
+        if (variant.sku && !filters.skus.includes(variant.sku)) {
+            filters.skus = [variant.sku, ...filters.skus];
+        }
+
+        if (variant.period && !filters.periods.includes(variant.period)) {
+            filters.periods = [variant.period, ...filters.periods];
+        }
+
+        if (variant.factory && !filters.factories.includes(variant.factory)) {
+            filters.factories = [variant.factory, ...filters.factories];
+        }
+
+        // Default selector values to the active variant when the backend
+        // only exposes one available choice.
+        if (
+            selectedSku === 'all' &&
+            filters.skus.length === 1
+        ) {
+            selectedSku = filters.skus[0];
+        }
+
+        if (
+            selectedPeriod === 'all' &&
+            filters.periods.length === 1
+        ) {
+            selectedPeriod = filters.periods[0];
+        }
+
+        if (
+            selectedFactory === 'all' &&
+            filters.factories.length === 1
+        ) {
+            selectedFactory = filters.factories[0];
+        }
+    }
+
+    async function handleFrameworkChange() {
+        activeTab = 'impact';
+        showPefDetails = false;
+        await loadPassportData();
+    }
+
+    async function loadPassportData() {
+        const productId = $page.params.id;
+
+        try {
+            isHydrated = false;
+            loadError = '';
+
+            /*
+             * Current api.getProductsDetails() call is preserved so the
+             * existing API contract is not broken.
+             *
+             * The selected SKU / period / factory are handled by the
+             * backend variant selection once the API supports those
+             * query parameters.
+             */
+            const data = await api.getProductsDetails(
+                productId,
+                selectedFramework
+            );
+
+            normalizeResponse(data);
+
+            isHydrated = true;
+        } catch (error) {
+            console.error(
+                'Failed to fetch full item pipeline breakdown matrices',
+                error
+            );
+
+            loadError = 'Unable to load product passport data.';
+            isHydrated = true;
+        }
+    }
+
+    async function openShareModal() {
+        showShareModal = true;
+        await loadShareStatus();
+    }
+
+    function closeShareModal() {
+        if (shareUpdating) return;
+        showShareModal = false;
+    }
+
+    async function togglePublicVisibility() {
+        const productId = $page.params.id;
+
+        try {
+            shareUpdating = true;
+            shareError = '';
+
+            if (shareData.isPublished) {
+
+                const response =
+                    await api.unpublishDPP(productId);  //TODO change the api request
+
+                shareData = {
+                    ...shareData,
+                    isPublished: false,
+                    publicUrl: null
+                };
+
+            } else {
+
+                const response =
+                    await api.publishDPP(productId);
+
+                shareData = {
+                    ...shareData,
+                    isPublished: true,
+                    publicUrl: response.publicUrl,
+                    token: response.token,
+                    publishedAt: response.publishedAt
+                };
+            }
+
+        } catch (error) {
+            console.error(
+                'Failed to update DPP visibility',
+                error
+            );
+
+            shareError =
+                'Unable to update public visibility.';
+        } finally {
+            shareUpdating = false;
+        }
+    }
+
+    async function loadShareStatus() {
+        const productId = $page.params.id;
+
+        try {
+            shareLoading = true;
+            shareError = '';
+
+            const response = await api.getShareStatus(productId);
+
+            shareData = {
+                isPublished: response.isPublished ?? false,
+                publicUrl: response.publicUrl ?? null,
+                token: response.token ?? null,
+                publishedAt: response.publishedAt ?? null
+            };
+
+        } catch (error) {
+            console.error('Failed to load DPP share status', error);
+            shareError = 'Unable to load sharing information.';
+        } finally {
+            shareLoading = false;
+        }
+    }       
+
+   async function copyPublicUrl() {
+        if (!shareData.publicUrl) return;
+
+        try {
+            await navigator.clipboard.writeText(
+                shareData.publicUrl
+            );
+
+            copied = true;
+
+            setTimeout(() => {
+                copied = false;
+            }, 2000);
+
+        } catch (error) {
+            console.error('Failed to copy URL', error);
+        }
+    } 
+
+    /*
+     * Build the ribbon from the actual component weights.
+     *
+     * Example from the current response:
+     * Main Body Fabric = 88%
+     * Trims & Findings = 12%
+     */
+    let impactSegments = $derived(
+        (product.lifecycleBreakdown || [])
+            .filter(segment => asNumber(segment.percentage) > 0)
+            .map(segment => ({
+                label: segment.name,
+                activityType: segment.activityType,
+                impact: asNumber(segment.impact),
+                percentage: asNumber(segment.percentage),
+                color: getPhaseColor(segment.activityType)
+            }))
+    );
+
+    let hasImpactSegments = $derived(
+        impactSegments.some(segment => segment.percentage > 0)
+    );
+
+    // New backend contract for PEF indicators:
+    // impact[indicatorKey] = [normalizedMicroPtScore, rawValue]
+    // We aggregate both values across all pipeline items so the PEF
+    // indicator table represents the full product lifecycle.
+    function getPefIndicatorPair(impact, indicatorKey) {
+        const value = impact?.[indicatorKey];
+
+        if (Array.isArray(value)) {
+            const score = Number(value[0]);
+            const raw = Number(value[1]);
+
+            return {
+                score: Number.isFinite(score) ? score : null,
+                raw: Number.isFinite(raw) ? raw : null
+            };
+        }
+
+        return { score: null, raw: null };
+    }
+
+    let pefIndicatorRows = $derived(
+        PEF_INDICATORS.map(indicator => {
+            let score = 0;
+            let raw = 0;
+            let hasScore = false;
+            let hasRaw = false;
+
+            for (const component of product.components || []) {
+                for (const item of component.pipelineItems || []) {
+                    const pair = getPefIndicatorPair(item?.impact, indicator.key);
+
+                    if (pair.score !== null) {
+                        score += pair.score;
+                        hasScore = true;
+                    }
+
+                    if (pair.raw !== null) {
+                        raw += pair.raw;
+                        hasRaw = true;
+                    }
+                }
+            }
+
+            return {
+                ...indicator,
+                score: hasScore ? score : null,
+                impact: hasRaw ? raw : null
+            };
+        })
+    );
+
+    let hasProvidedPefScores = $derived(
+        pefIndicatorRows.some(row => row.score !== null)
+    );
+
+    let pefScoreTotal = $derived(
+        hasProvidedPefScores
+            ? pefIndicatorRows.reduce(
+                (total, row) => total + (row.score ?? 0),
+                0
+            )
+            : null
+    );
+
+    let displayImpactUnit = $derived(
+        isPefFramework ? 'μPt' : product.impactUnit
+    );
+
+    onMount(async () => {
+        await loadPassportData();
+    });
+
+    /* ================================================================
+     * ADDITIVE PEF PRESENTATION DATA
+     * ---------------------------------------------------------------
+     * The existing CO₂eq implementation above remains intact. The PEF
+     * presentation reads the backend payload already normalized into
+     * `product` and does not use demo/dummy values.
+     * ================================================================ */
+
+    const PEF_LIFECYCLE_PRESENTATION = {
+        1: { label: 'Raw materials', color: '#e0aa9d' },
+        2: { label: 'Processing', color: '#719783' },
+        3: { label: 'Assembling', color: '#81585d' },
+        4: { label: 'Packaging', color: '#d1a95d' },
+        5: { label: 'Distribution', color: '#8f98a8' },
+        6: { label: 'Use', color: '#58618a' },
+        7: { label: 'End of life', color: '#c96d68' }
+    };
+
+    function pefItemImpact(item) {
+        return getImpactTotal(item?.impact);
+    }
+
+    function pefItemTypeLabel(activityType, activityTypeName) {
+        const labels = {
+            1: 'Material',
+            2: 'Process',
+            3: 'Assembly',
+            4: 'Packaging',
+            5: 'Distribution',
+            6: 'Use',
+            7: 'End of life'
+        };
+
+        return labels[asNumber(activityType, 0)] || activityTypeName || 'Activity';
+    }
+
+    function pefUomLabel(quantity, uom) {
+        const value = asNumber(quantity, 0);
+        const normalizedUom = String(uom || '').trim();
+
+        if (!normalizedUom) return '';
+        if (normalizedUom === 'cycle') return `${formatNumber(value, 2)} ${value === 1 ? 'cycle' : 'cycles'}`;
+        if (normalizedUom === 'piece') return `${formatNumber(value, 2)} ${value === 1 ? 'piece' : 'pieces'}`;
+        if (normalizedUom === 'kg') return `${formatNumber(value, 4)} kg`;
+        if (normalizedUom === 'tonne_km') return `${formatNumber(value, 5)} tonne_km`;
+
+        return `${formatNumber(value, 4)} ${normalizedUom}`;
+    }
+
+    function sumPefItems(items = []) {
+        return items.reduce((total, item) => total + pefItemImpact(item), 0);
+    }
+
+    function toPefStep(item) {
+        return {
+            type: pefItemTypeLabel(item?.activityType, item?.activityTypeName),
+            name: item?.activityName || 'Unknown activity',
+            origin: item?.origin || '',
+            value: `${pefUomLabel(item?.quantity, item?.uom)} · ${formatNumber(pefItemImpact(item), 4)} μPt`
+        };
+    }
+
+    function toPefComponent(section, component, items) {
+        return {
+            section,
+            title: component?.partName || 'Unnamed component',
+            weight: asNumber(component?.weightPercentage),
+            mass: asNumber(component?.partMassGrams),
+            lossRatio: component?.lossRatio ?? null,
+            impact: sumPefItems(items),
+            steps: items.map(toPefStep)
+        };
+    }
+
+    let PEF_DEMO = $derived.by(() => {
+        const components = product.components || [];
+        const allItems = components.flatMap(component => component.pipelineItems || []);
+
+        const itemsByType = typeId =>
+            allItems.filter(item => asNumber(item?.activityType, 0) === typeId);
+
+        const lifecycleTotals = new Map();
+        for (const item of allItems) {
+            const typeId = asNumber(item?.activityType, 0);
+            if (!typeId) continue;
+            lifecycleTotals.set(
+                typeId,
+                (lifecycleTotals.get(typeId) || 0) + pefItemImpact(item)
+            );
+        }
+
+        const totalScore = asNumber(product.totalImpact) || sumPefItems(allItems);
+
+        const lifecycle = Array.from(lifecycleTotals.entries())
+            .map(([activityType, impact]) => ({
+                activityType,
+                label: PEF_LIFECYCLE_PRESENTATION[activityType]?.label || pefItemTypeLabel(activityType),
+                impact,
+                percentage: totalScore > 0 ? (impact / totalScore) * 100 : 0,
+                color: PEF_LIFECYCLE_PRESENTATION[activityType]?.color || '#94a3b8'
+            }))
+            .filter(segment => segment.impact > 0)
+            .sort((a, b) => b.percentage - a.percentage);
+
+        // Keep the requested card structure, but feed each row from the
+        // real pipeline items. Use/EOL are split into their own cards even
+        // when the backend stores those activities under a component.
+        const materialProcessing = components
+            .map(component => ({
+                component,
+                items: (component.pipelineItems || []).filter(item =>
+                    [1, 2, 3].includes(asNumber(item?.activityType, 0))
+                )
+            }))
+            .filter(entry => entry.items.length > 0)
+            .map(entry => toPefComponent('Materials & processing', entry.component, entry.items));
+
+        const packaging = components
+            .map(component => ({
+                component,
+                items: (component.pipelineItems || []).filter(item =>
+                    asNumber(item?.activityType, 0) === 4
+                )
+            }))
+            .filter(entry => entry.items.length > 0)
+            .map(entry => toPefComponent('Packaging', entry.component, entry.items));
+
+        const distribution = components
+            .map(component => ({
+                component,
+                items: (component.pipelineItems || []).filter(item =>
+                    asNumber(item?.activityType, 0) === 5
+                )
+            }))
+            .filter(entry => entry.items.length > 0)
+            .map(entry => toPefComponent('Distribution', entry.component, entry.items));
+
+        const useItems = itemsByType(6);
+        const endOfLifeItems = itemsByType(7);
+
+        const syntheticLifecycleCard = (section, title, items) => ({
+            section,
+            title,
+            weight: 100,
+            mass: asNumber(product.massGrams),
+            lossRatio: null,
+            impact: sumPefItems(items),
+            steps: items.map(toPefStep)
+        });
+
+        const componentsForPresentation = [
+            ...materialProcessing,
+            ...packaging,
+            ...(useItems.length > 0
+                ? [syntheticLifecycleCard('Use', 'Consumer use', useItems)]
+                : []),
+            ...distribution,
+            ...(endOfLifeItems.length > 0
+                ? [syntheticLifecycleCard('End of life', 'Post-consumer treatment', endOfLifeItems)]
+                : [])
+        ];
+
+        const useSummary = useItems[0] || null;
+        const useLabel = useSummary
+            ? pefUomLabel(useSummary.quantity, useSummary.uom)
+            : '';
+
+        const indicators = pefIndicatorRows.map(row => ({
+            label: row.label,
+            // Backend tuple: [normalized μPt score, raw value].
+            // Both are now available to the PEF indicator breakdown.
+            score: row.score,
+            share: row.score !== null && pefScoreTotal > 0
+                ? (row.score / pefScoreTotal) * 100
+                : null,
+            impact: row.impact === null ? '—' : formatIndicatorImpact(row.impact),
+            unit: row.impactUnit,
+            color: row.color
+        }));
+
+        return {
+            totalScore,
+            massGrams: asNumber(product.massGrams),
+            useLabel,
+            lifecycle,
+            components: componentsForPresentation,
+            indicators,
+            hasWeightedIndicatorScores: indicators.some(indicator => indicator.score !== null)
+        };
+    });
+
+</script>
+
+<div class="dpp-detail-canvas">
+    <div class="breadcrumb-header-row">
+        <a href="/dpp" class="back-link-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>Products</span>
+        </a>
+        <div class="action-right-cluster">
+            <button
+                class="secondary-utility-btn"
+                onclick={openShareModal}
+            >
+                Share
+            </button>
+
+            <button class="primary-accent-btn">
+                Model changes
+            </button>
+        </div>
+    </div>
+
+    {#if showShareModal}
+        <div
+            class="share-modal-backdrop"
+            role="presentation"
+            onclick={(event) => {
+                if (event.target === event.currentTarget) {
+                    closeShareModal();
+                }
+            }}
+        >
+            <div
+                class="share-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="share-product-title"
+            >
+                <!-- Header -->
+                <div class="share-modal-header">
+                    <h2 id="share-product-title">
+                        Share product
+                    </h2>
+                    <button
+                        class="share-close-btn"
+                        aria-label="Close"
+                        onclick={closeShareModal}
+                    >
+                        ×
+                    </button>
+                </div>
+                {#if shareLoading}
+                    <div class="share-loading">
+                        Loading sharing settings...
+                    </div>
+                {:else}
+                    <!-- Visibility -->
+                    <div class="share-visibility-section">
+                        <div class="share-visibility-row">
+                            <div>
+                                <div class="share-visibility-title">
+                                    Public visibility
+                                </div>
+                                <div class="share-visibility-description">
+                                    Turn this on to make your product public
+                                    and access its shareable link and QR code.
+                                </div>
+                            </div>
+                            <button
+                                class:enabled={shareData.isPublished}
+                                class="visibility-toggle"
+                                disabled={shareUpdating}
+                                aria-label="Toggle public visibility"
+                                aria-pressed={shareData.isPublished}
+                                onclick={togglePublicVisibility}
+                            >
+                                <span class="toggle-knob"></span>
+                            </button>
+                        </div>
+                    </div>
+                    {#if shareData.isPublished}
+                        <!-- Public URL -->
+                        <div class="share-url-section">
+                            <div class="share-url-row">
+                                <input
+                                    readonly
+                                    value={shareData.publicUrl || ''}
+                                    aria-label="Public DPP URL"
+                                />
+                                <button
+                                    class="share-icon-btn"
+                                    title="Copy link"
+                                    onclick={copyPublicUrl}
+                                >
+                                    {#if copied}
+                                        ✓
+                                    {:else}
+                                        <svg
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                        >
+                                            <rect
+                                                x="9"
+                                                y="9"
+                                                width="13"
+                                                height="13"
+                                                rx="2"
+                                            />
+                                            <path
+                                                d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                                            />
+                                        </svg>
+                                    {/if}
+                                </button>
+                                <a
+                                    class="share-icon-btn"
+                                    href={shareData.publicUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Open public DPP"
+                                >
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                    >
+                                        <path d="M14 3h7v7" />
+                                        <path d="M10 14L21 3" />
+                                        <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
+                                    </svg>
+                                </a>
+                            </div>
+                        </div>
+                        <!-- QR -->
+                        <div class="share-qr-section">
+                            <img
+                                class="share-qr-code"
+                                src={`${shareData.publicUrl}/qr`}
+                                alt="Digital Product Passport QR code"
+                            />
+                            <button
+                                class="download-qr-btn"
+                                onclick={downloadQRCode}
+                            >
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                >
+                                    <path d="M12 3v12" />
+                                    <path d="m7 10 5 5 5-5" />
+                                    <path d="M5 21h14" />
+                                </svg>
+                                Download QR code
+                            </button>
+                        </div>
+                    {:else}
+                        <!-- Not public -->
+                        <div class="share-private-state">
+                            <div class="private-icon">
+                                🔒
+                            </div>
+                            <strong>
+                                This product is private
+                            </strong>
+                            <p>
+                                Turn on public visibility to generate a
+                                shareable Digital Product Passport link
+                                and QR code.
+                            </p>
+                        </div>
+                    {/if}
+                    {#if shareError}
+                        <div class="share-error">
+                            {shareError}
+                        </div>
+                    {/if}
+                {/if}
+            </div>
+        </div>
+        {/if} 
+    <div class="framework-selector-line">
+        <span class="lbl">Framework:</span>
+        <select class="framework-dropdown" bind:value={selectedFramework} onchange={handleFrameworkChange}>
+            <option value="CO₂eq (PEFCR)">CO₂eq (PEFCR)</option>
+            <option value="PEF (PEFCR)">PEF (PEFCR)</option>
+            <option value="Environmental cost (French eco-score)">Environmental cost (French eco-score)</option>
+        </select>
+    </div>
+    <div class="product-identity-badge-card" class:skeleton-pulse={!isHydrated}>
+        <div class="mock-product-thumbnail-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z"/></svg>
+        </div>
+        <div class="identity-text-stack">
+            <div class="row-flex-align">
+                <h2 class="product-header-title">{product.name}</h2>
+                <span class="category-tag-pill">{product.category}</span>
+            </div>
+            <p class="sub-measurements-label">
+                {product.skusMeasured} {product.skusMeasured === 1 ? 'SKU' : 'SKUs'} measured
+            </p>
+            <div class="inline-dropdown-filter-strip">
+                <div class="custom-select-wrapper">
+                    <span class="select-prefix-lbl">Product SKU:</span>
+                    <select bind:value={selectedSku} onchange={loadPassportData}>
+                        <option value="all">All SKUs</option>
+                        {#each filters.skus as sku}
+                            <option value={sku}>{sku}</option>
+                        {/each}
+                    </select>
+                </div>
+                <div class="custom-select-wrapper">
+                    <span class="select-prefix-lbl">Period:</span>
+                    <select bind:value={selectedPeriod} onchange={loadPassportData}>
+                        <option value="all">All periods</option>
+                        {#each filters.periods as period}
+                            <option value={period}>{period}</option>
+                        {/each}
+                    </select>
+                </div>
+                <div class="custom-select-wrapper">
+                    <span class="select-prefix-lbl">Factory:</span>
+                    <select bind:value={selectedFactory} onchange={loadPassportData}>
+                        <option value="all">All factories</option>
+                        {#each filters.factories as factory}
+                            <option value={factory}>{factory}</option>
+                        {/each}
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="view-tabs-navigation-strip">
+        <button class="tab-nav-btn" class:active={activeTab === 'impact'} onclick={() => activeTab = 'impact'}>Impact Breakdown</button>
+        <button class="tab-nav-btn" class:active={activeTab === 'pef-indicators'} onclick={() => activeTab = 'pef-indicators'}>PEF indicator breakdown</button>
+        <button class="tab-nav-btn" class:active={activeTab === 'insights'} onclick={() => activeTab = 'insights'}>Insights</button>
+    </div>
+
+    {#if activeTab === 'impact'}
+        {#if isPefFramework}
+            <div class="pef-total-summary-card" class:skeleton-pulse={!isHydrated}>
+                <div class="pef-total-summary-copy">
+                    <span class="pef-summary-eyebrow">Total PEF score</span>
+                    <strong>{formatNumber(product.totalImpact, 3)} μPt</strong>
+                    <span class="pef-summary-caption">
+                        Full lifecycle and component detail is kept collapsed until you open it.
+                    </span>
+                </div>
+
+                <button
+                    class="pef-details-toggle"
+                    type="button"
+                    aria-expanded={showPefDetails}
+                    onclick={() => showPefDetails = !showPefDetails}
+                >
+                    {showPefDetails ? 'Hide details' : 'View details'}
+                    <span class:rotated={showPefDetails}>⌄</span>
+                </button>
+            </div>
+        {/if}
+
+        {#if !isPefFramework || showPefDetails}
+        <div class="carbon-mass-summary-container" class:skeleton-pulse={!isHydrated}>
+            <div class="left-stat">
+                Mass:
+                <span class="dark-val">
+                    {formatNumber(product.massGrams, 1)} grams
+                </span>
+            </div>
+            <div class="right-stat">
+                Impact:
+                <span class="dark-val">
+                    {formatNumber(product.totalImpact)}
+                    {product.impactUnit}
+                </span>
+            </div>
+        </div>
+        <div
+            class="proportional-scale-ribbon-track"
+            style="background-color: #f1f5f9;"
+        >
+            {#each impactSegments as segment}
+                {#if segment.percentage > 0}
+                    <div
+                        class="ribbon-slice"
+                        style="
+                            width: {segment.percentage}%;
+                            background-color: rgb({segment.color.join(',')});
+                            border-right: 3px solid #ffffff;
+                            border-radius: 4px;
+                            box-sizing: border-box;
+                        "
+                        title="{segment.label}: {segment.percentage}%"
+                    ></div>
+                {/if}
+            {/each}
+        </div>
+        <div class="legend-callout-grid">
+            {#each impactSegments as segment}
+                {#if segment.percentage > 0}
+                    <div class="legend-item">
+                        <span
+                            class="square"
+                            style="background-color: rgb({segment.color.join(',')});"
+                        ></span>
+                        <span class="label-txt">
+                            {segment.label}
+                            <strong class="dark-pct">
+                                ({segment.percentage}%)
+                            </strong>
+                        </span>
+                    </div>
+                {/if}
+            {/each}
+        </div>
+        <div class="section-title-toolbar-row">
+            <h3>Materials & processing breakdown</h3>
+        </div>
+        <div class="component-ledger-stack">
+            {#each product.components as component}
+                <div class="component-card-node">
+                    <div class="component-card-header-row">
+                        <div class="part-meta-title flex items-center gap-2">
+                            <strong class="text-slate-900">
+                                {component.partName}
+                            </strong>
+                            <span class="weight-distribution-ratio">
+                                ({component.weightPercentage}% •
+                                {formatNumber(component.partMassGrams, 1)} g)
+                            </span>
+                        </div>
+                        <div class="part-absolute-calculated-impact">
+                            <span>
+                                {formatNumber(component.totalPartImpact)}
+                                {product.impactUnit}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="yield-parameters-bar">
+                        <span>
+                            Loss ratio index:
+                            <strong>{component.lossRatio}</strong>
+                        </span>
+                    </div>
+                    <div class="nested-pipeline-steps-container">
+                        {#each component.steps as step}
+                            {#each step.items as lineItem}
+                                <div
+                                    class="pipeline-step-row-line"
+                                    style="position: relative; padding-left: 1.25rem;"
+                                >
+                                    <div
+                                        class="row-phase-indicator"
+                                        style="
+                                            position: absolute;
+                                            left: 0;
+                                            top: 0;
+                                            bottom: 0;
+                                            width: 4px;
+                                            background-color: rgb({step.color.join(',')});
+                                        "
+                                    ></div>
+                                    <div class="phase-category-column">
+                                        {step.type}
+                                    </div>
+                                    <div class="phase-specification-column">
+                                        <span class="specification-main-title-text">
+                                            {lineItem.label}
+                                        </span>
+                                        {#if lineItem.origin && lineItem.origin !== '—'}
+                                            <span class="geography-flag-badge-pill">
+                                                {lineItem.origin}
+                                            </span>
+                                        {/if}
+                                    </div>
+                                    <div class="phase-impact-value-column">
+                                        {formatNumber(lineItem.quantity, 4)}
+                                        {lineItem.uom}
+                                        {#if lineItem.impact !== null && lineItem.impact !== undefined}
+                                            ·
+                                            {formatNumber(lineItem.impactTotal)}
+                                            {displayImpactUnit}
+                                        {/if}
+                                    </div>
+                                </div>
+                            {/each}
+                        {/each}
+                    </div>
+                </div>
+            {/each}
+            {#if !isHydrated}
+                <div class="table-skeleton-loader">
+                    <div class="skeleton-line-row"></div>
+                    <div class="skeleton-line-row"></div>
+                    <div class="skeleton-line-row"></div>
+                </div>
+            {/if}
+            {#if isHydrated && product.components.length === 0}
+                <div class="loading-state-fullscreen-box">
+                    No component data is available for this product.
+                </div>
+            {/if}
+        </div>
+        {/if}
+    {/if}
+
+    {#if activeTab === 'pef-indicators'}
+        {#if !isPefFramework}
+            <div class="pef-indicator-empty-state">
+                <strong>PEF indicator breakdown</strong>
+                <p>
+                    Switch the framework to <span>PEF (PEFCR)</span> to view the
+                    16 PEF impact indicators for this product.
+                </p>
+            </div>
+        {:else}
+            <div class="pef-indicator-table-card">
+                {#if hasProvidedPefScores}
+                    <div class="pef-indicator-ribbon">
+                        {#each pefIndicatorRows as row}
+                            {@const share = pefScoreTotal > 0
+                                ? (asNumber(row.score) / pefScoreTotal) * 100
+                                : 0}
+                            {#if share > 0}
+                                <div
+                                    class="pef-indicator-ribbon-slice"
+                                    style="width: {share}%; background-color: {row.color};"
+                                    title="{row.label}: {formatNumber(share, 1)}%"
+                                ></div>
+                            {/if}
+                        {/each}
+                    </div>
+                {:else}
+                    <div class="pef-indicator-data-note">
+                        The backend provides both normalized μPt scores and raw
+                        characterized values for the PEF indicator breakdown.
+                    </div>
+                {/if}
+
+                <div class="pef-indicator-table-head">
+                    <div>Indicator</div>
+                    <div>PEF Score</div>
+                    <div>Share of PEF Score</div>
+                    <div>Impact</div>
+                </div>
+
+                <div class="pef-indicator-table-body">
+                    {#each pefIndicatorRows as row}
+                        {@const share = hasProvidedPefScores && pefScoreTotal > 0
+                            ? (asNumber(row.score) / pefScoreTotal) * 100
+                            : null}
+
+                        <div class="pef-indicator-table-row">
+                            <div class="pef-indicator-name-cell">
+                                <span
+                                    class="pef-indicator-dot"
+                                    style="background-color: {row.color};"
+                                ></span>
+                                <span>{row.label}</span>
+                            </div>
+
+                            <div class="pef-indicator-score-cell">
+                                {#if row.score !== null}
+                                    {formatNumber(row.score, 3)} μPt
+                                {:else}
+                                    <span class="muted-dash">—</span>
+                                {/if}
+                            </div>
+
+                            <div class="pef-indicator-share-cell">
+                                {#if share !== null}
+                                    {formatNumber(share, 1)}%
+                                {:else}
+                                    <span class="muted-dash">—</span>
+                                {/if}
+                            </div>
+
+                            <div class="pef-indicator-impact-cell">
+                                {formatIndicatorImpact(row.impact)}
+                                <span class="pef-indicator-unit">{row.impactUnit}</span>
+                            </div>
+                        </div>
+                    {/each}
+                </div>
+            </div>
+        {/if}
+    {/if}
+
+    {#if isPefFramework}
+        <!--
+            PEF-only presentation layer.
+            The original CO₂eq UI above remains intact; CSS below hides
+            only the original PEF/impact body while this layer is active.
+        -->
+        <div class="pef-demo-shell">
+            <div class="pef-demo-tab-strip">
+                <button
+                    class="pef-demo-tab"
+                    class:active={activeTab === 'impact'}
+                    type="button"
+                    onclick={() => activeTab = 'impact'}
+                >
+                    Impact Breakdown
+                </button>
+                <button
+                    class="pef-demo-tab"
+                    class:active={activeTab === 'pef-indicators'}
+                    type="button"
+                    onclick={() => activeTab = 'pef-indicators'}
+                >
+                    PEF Indicators Breakdown
+                </button>
+                <button
+                    class="pef-demo-tab"
+                    class:active={activeTab === 'insights'}
+                    type="button"
+                    onclick={() => activeTab = 'insights'}
+                >
+                    Insights
+                </button>
+            </div>
+
+            {#if activeTab === 'impact'}
+                <section class="pef-demo-impact-section">
+                    <div class="pef-demo-summary-row">
+                        <div>
+                            Mass:
+                            <strong>{formatNumber(PEF_DEMO.massGrams, 1)} grams</strong>
+                        </div>
+                        <div>
+                            Impact:
+                            <strong>{formatNumber(PEF_DEMO.totalScore, 3)} μPt{#if PEF_DEMO.useLabel} <span>for {PEF_DEMO.useLabel}</span>{/if}</strong>
+                        </div>
+                    </div>
+
+                    <div class="pef-demo-ribbon-track" aria-label="PEF lifecycle contribution">
+                        {#each PEF_DEMO.lifecycle as segment}
+                            <div
+                                class="pef-demo-ribbon-segment"
+                                style={`width:${segment.percentage}%; background:${segment.color};`}
+                                title={`${segment.label}: ${formatNumber(segment.percentage, 2)}%`}
+                            ></div>
+                        {/each}
+                    </div>
+
+                    <div class="pef-demo-legend-grid">
+                        {#each PEF_DEMO.lifecycle as segment}
+                            <div class="pef-demo-legend-item">
+                                <span class="pef-demo-legend-dot" style={`background:${segment.color};`}></span>
+                                <span>{segment.label} <strong>({formatNumber(segment.percentage, 2)}%)</strong></span>
+                            </div>
+                        {/each}
+                    </div>
+
+                    {#each PEF_DEMO.components as component, componentIndex}
+                        {#if componentIndex === 0 || component.section !== PEF_DEMO.components[componentIndex - 1]?.section}
+                            <h3 class="pef-demo-section-title">{component.section}</h3>
+                        {/if}
+
+                        <div class="pef-demo-component-card">
+                            <div class="pef-demo-component-header">
+                                <div>
+                                    <strong>{component.title}</strong>
+                                    <span>({formatNumber(component.weight, 2)}% • {formatNumber(component.mass, 1)} g)</span>
+                                </div>
+                                <strong>{formatNumber(component.impact, 4)} μPt</strong>
+                            </div>
+
+                            {#if component.lossRatio !== null}
+                                <div class="pef-demo-loss-row">
+                                    Loss ratio: <strong>{formatNumber(component.lossRatio, 2)}</strong>
+                                </div>
+                            {/if}
+
+                            <div class="pef-demo-step-list">
+                                {#each component.steps as step}
+                                    <div class="pef-demo-step-row">
+                                        <div class="pef-demo-step-kind">{step.type}</div>
+                                        <div class="pef-demo-step-name">
+                                            <span>{step.name}</span>
+                                            {#if step.origin}
+                                                <span class="pef-demo-origin-badge">{step.origin}</span>
+                                            {/if}
+                                        </div>
+                                        <div class="pef-demo-step-value">{step.value}</div>
+                                    </div>
+                                {/each}
+                            </div>
+                        </div>
+                    {/each}
+                </section>
+
+            {:else if activeTab === 'pef-indicators'}
+                <section class="pef-demo-indicator-card">
+                    {#if PEF_DEMO.hasWeightedIndicatorScores}
+                        <div class="pef-demo-indicator-ribbon">
+                            {#each PEF_DEMO.indicators as indicator}
+                                {#if indicator.share !== null && indicator.share > 0}
+                                    <div
+                                        class="pef-demo-indicator-slice"
+                                        style={`width:${indicator.share}%; background:${indicator.color};`}
+                                        title={`${indicator.label}: ${formatNumber(indicator.share, 1)}%`}
+                                    ></div>
+                                {/if}
+                            {/each}
+                        </div>
+                    {:else}
+                        <div class="pef-demo-indicator-data-note">
+                            The backend provides both the normalized μPt score and the raw
+                            characterized value for each indicator.
+                        </div>
+                    {/if}
+
+                    <div class="pef-demo-indicator-table-head">
+                        <div>Indicator</div>
+                        <div>PEF Score</div>
+                        <div>Share of PEF Score</div>
+                        <div>Impact</div>
+                    </div>
+
+                    <div class="pef-demo-indicator-table-body">
+                        {#each PEF_DEMO.indicators as indicator}
+                            <div class="pef-demo-indicator-row">
+                                <div class="pef-demo-indicator-name">
+                                    <span class="pef-demo-indicator-dot" style={`background:${indicator.color};`}></span>
+                                    <span>{indicator.label}</span>
+                                </div>
+                                <div class="pef-demo-number strong">
+                                    {#if indicator.score !== null}
+                                        {formatNumber(indicator.score, 3)} μPt
+                                    {:else}
+                                        <span class="muted-dash">—</span>
+                                    {/if}
+                                </div>
+                                <div class="pef-demo-number">
+                                    {#if indicator.share !== null}
+                                        {formatNumber(indicator.share, 1)}%
+                                    {:else}
+                                        <span class="muted-dash">—</span>
+                                    {/if}
+                                </div>
+                                <div class="pef-demo-impact-number">
+                                    {indicator.impact}
+                                    <span>{indicator.unit}</span>
+                                </div>
+                            </div>
+                        {/each}
+                    </div>
+                </section>
+
+            {:else}
+                {@const topLifecycle = PEF_DEMO.lifecycle.reduce(
+                    (top, segment) => !top || segment.percentage > top.percentage ? segment : top,
+                    null
+                )}
+                <section class="pef-demo-insights-grid">
+                    <div class="pef-demo-insight-card">
+                        <span class="pef-demo-insight-kicker">Top contributor</span>
+                        <strong>{topLifecycle?.label || '—'}</strong>
+                        <span class="pef-demo-insight-value">
+                            {topLifecycle ? `${formatNumber(topLifecycle.percentage, 2)}% of total PEF score` : 'No lifecycle data'}
+                        </span>
+                    </div>
+                    <div class="pef-demo-insight-card">
+                        <span class="pef-demo-insight-kicker">Indicators available</span>
+                        <strong>{PEF_DEMO.indicators.length}</strong>
+                        <span class="pef-demo-insight-value">Characterized indicator impacts are available from the backend payload.</span>
+                    </div>
+                    <div class="pef-demo-insight-card">
+                        <span class="pef-demo-insight-kicker">Data state</span>
+                        <strong>Backend data</strong>
+                        <span class="pef-demo-insight-value">PEF values are read from the active product response.</span>
+                    </div>
+                </section>
+            {/if}
+        </div>
+    {/if}
+
+</div>
+<style>
+    .dpp-detail-canvas {
+        width: 100%;
+        max-width: 1140px;
+        margin: 0 auto;
+        font-family: system-ui, -apple-system, sans-serif;
+    }
+    .breadcrumb-header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+    }
+    .back-link-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        text-decoration: none;
+        color: #64748b;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+    .back-link-btn svg {
+        width: 1.1rem;
+        height: 1.1rem;
+    }
+    .action-right-cluster {
+        display: flex;
+        gap: 0.75rem;
+    }
+    .secondary-utility-btn {
+        padding: 0.5rem 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.5rem;
+        background: #ffffff;
+        color: #334155;
+        font-weight: 500;
+        font-size: 0.875rem;
+        cursor: pointer;
+    }
+    .primary-accent-btn {
+        padding: 0.5rem 1rem;
+        border: none;
+        border-radius: 0.5rem;
+        background: #0f172a;
+        color: #ffffff;
+        font-weight: 500;
+        font-size: 0.875rem;
+        cursor: pointer;
+    }
+    .framework-selector-line {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 2rem;
+    }
+    .framework-selector-line .lbl {
+        font-size: 0.85rem;
+        color: #64748b;
+    }
+    .framework-dropdown {
+        border: 1px solid #000000;
+        border-radius: 0.5rem;
+        padding: 0.25rem 0.5rem;
+        font-size: 0.85rem;
+        color: #334155;
+        background: inherit;
+    }
+
+    .pef-total-summary-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.25rem;
+        padding: 1.1rem 1.25rem;
+        margin-bottom: 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.8rem;
+        background: #ffffff;
+    }
+    .pef-total-summary-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+    .pef-summary-eyebrow {
+        color: #64748b;
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .pef-total-summary-copy strong {
+        color: #0f172a;
+        font-size: 1.45rem;
+        line-height: 1.2;
+    }
+    .pef-summary-caption {
+        color: #94a3b8;
+        font-size: 0.78rem;
+    }
+    .pef-details-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.55rem 0.8rem;
+        border: 1px solid #dbe2ea;
+        border-radius: 0.5rem;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .pef-details-toggle:hover {
+        background: #f8fafc;
+    }
+    .pef-details-toggle span {
+        display: inline-block;
+        transition: transform 0.15s ease;
+        transform: translateY(-1px);
+    }
+    .pef-details-toggle span.rotated {
+        transform: rotate(180deg) translateY(1px);
+    }
+    .pef-indicator-table-card {
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.8rem;
+        background: #ffffff;
+    }
+    .pef-indicator-ribbon {
+        display: flex;
+        width: 100%;
+        height: 0.85rem;
+        gap: 2px;
+        padding: 1rem 1rem 0;
+        box-sizing: content-box;
+        background: #ffffff;
+    }
+    .pef-indicator-ribbon-slice {
+        min-width: 1px;
+        height: 0.75rem;
+        border-radius: 0.3rem;
+    }
+    .pef-indicator-data-note {
+        margin: 1rem 1rem 0;
+        padding: 0.75rem 0.9rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.55rem;
+        background: #f8fafc;
+        color: #64748b;
+        font-size: 0.79rem;
+        line-height: 1.45;
+    }
+    .pef-indicator-table-head,
+    .pef-indicator-table-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(8rem, 0.8fr) minmax(10rem, 1fr) minmax(10rem, 1fr);
+        column-gap: 1rem;
+        align-items: center;
+    }
+    .pef-indicator-table-head {
+        padding: 1rem 1.25rem;
+        color: #6b7280;
+        font-size: 0.78rem;
+        font-weight: 600;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    .pef-indicator-table-row {
+        min-height: 3.1rem;
+        padding: 0.8rem 1.25rem;
+        border-bottom: 1px solid #f1f5f9;
+        color: #1f2937;
+        font-size: 0.88rem;
+    }
+    .pef-indicator-table-row:last-child {
+        border-bottom: none;
+    }
+    .pef-indicator-name-cell {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        min-width: 0;
+    }
+    .pef-indicator-dot {
+        width: 0.7rem;
+        height: 0.7rem;
+        flex: 0 0 auto;
+        border-radius: 0.2rem;
+    }
+    .pef-indicator-score-cell,
+    .pef-indicator-share-cell,
+    .pef-indicator-impact-cell {
+        color: #1f2937;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+    .pef-indicator-score-cell {
+        font-weight: 600;
+    }
+    .pef-indicator-share-cell {
+        font-weight: 500;
+    }
+    .pef-indicator-impact-cell {
+        display: inline-flex;
+        align-items: baseline;
+        justify-content: flex-end;
+        gap: 0.35rem;
+        white-space: nowrap;
+    }
+    .pef-indicator-unit {
+        color: #94a3b8;
+        font-size: 0.74rem;
+        font-weight: 500;
+    }
+    .muted-dash {
+        color: #a1a1aa;
+    }
+    .pef-indicator-empty-state {
+        padding: 3.5rem 1.5rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.8rem;
+        background: #ffffff;
+        text-align: center;
+    }
+    .pef-indicator-empty-state strong {
+        display: block;
+        margin-bottom: 0.45rem;
+        color: #0f172a;
+        font-size: 0.95rem;
+    }
+    .pef-indicator-empty-state p {
+        max-width: 520px;
+        margin: 0 auto;
+        color: #64748b;
+        font-size: 0.84rem;
+        line-height: 1.5;
+    }
+    .pef-indicator-empty-state span {
+        color: #334155;
+        font-weight: 600;
+    }
+    .product-identity-badge-card {
+        display: flex;
+        align-items: flex-start; /* Aligns the thumbnail image to the top of the text stack */
+        gap: 1.25rem;
+        margin-bottom: 2rem;
+    }
+    .mock-product-thumbnail-box {
+        width: 4.5rem;
+        height: 4.5rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.5rem;
+        background: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .mock-product-thumbnail-box svg {
+        width: 2.25rem;
+        height: 2.25rem;
+    }
+    .identity-text-stack {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+    }
+    .row-flex-align {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .product-header-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #111827;
+        margin: 0;
+    }
+    .category-tag-pill {
+        padding: 0.15rem 0.5rem;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 0.75rem;
+        font-weight: 600;
+        border-radius: 0.375rem;
+    }
+    .sub-measurements-label {
+        font-size: 0.85rem;
+        color: #475569;
+        margin: 0.25rem 0 0.75rem 0;
+    }
+    .matrix-filter-toolbar {
+        display: flex;
+        gap: 1rem;
+        padding: 1rem;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        margin-bottom: 2rem;
+    }
+    .filter-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+    }
+    .filter-item label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #64748b;
+        text-transform: uppercase;
+    }
+    .filter-item select {
+        border: 1px solid #e2e8f0;
+        border-radius: 0.5rem;
+        padding: 0.45rem 2rem 0.45rem 0.75rem;
+        font-size: 0.875rem;
+        color: #334155;
+        background: #ffffff;
+    }
+    .view-tabs-navigation-strip {
+        display: flex;
+        gap: 1.5rem;
+        border-bottom: 1px solid #e2e8f0;
+        margin-bottom: 1.5rem;
+    }
+    .tab-nav-btn {
+        background: none;
+        border: none;
+        padding: 0.75rem 0.25rem;
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: #64748b;
+        cursor: pointer;
+        position: relative;
+        transition: color 0.15s ease;
+    }
+    .tab-nav-btn:hover {
+        color: #0f172a;
+    }
+    .tab-nav-btn.active {
+        color: #0f172a;
+        font-weight: 600;
+    }
+    .tab-nav-btn.active::after {
+        content: '';
+        position: absolute;
+        bottom: -1px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: #0f172a;
+    }
+    .carbon-mass-summary-container {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.95rem;
+        color: #64748b;
+        margin-bottom: 0.75rem;
+    }
+    .carbon-mass-summary-container .dark-val {
+        color: #0f172a;
+        font-weight: 600;
+    }
+    .proportional-scale-ribbon-track {
+        display: flex;
+        height: 1rem;
+        width: 100%;
+        overflow: hidden;
+        margin-bottom: 1.25rem;
+    }
+    .legend-callout-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+        padding-bottom: 2rem;
+        border-bottom: 1px solid #e2e8f0;
+        margin-bottom: 2rem;
+    }
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .legend-item .square {
+        width: 0.65rem;
+        height: 0.65rem;
+        border-radius: 25%;
+    }
+    .legend-item .label-txt {
+        font-size: 0.85rem;
+        color: #475569;
+    }
+    .legend-item .dark-pct {
+        color: #0f172a;
+    }
+    .section-title-toolbar-row h3 {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0 0 1.25rem 0;
+    }
+    .component-card-node {
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        background: #ffffff;
+        overflow: hidden;
+    }
+    .component-card-header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1rem 1.25rem;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .part-meta-title {
+        font-size: 0.95rem;
+        color: #0f172a;
+    }
+    .weight-distribution-ratio {
+        color: #64748b;
+        font-size: 0.85rem;
+        font-weight: 400;
+    }
+    .part-absolute-calculated-impact {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .yield-parameters-bar {
+        padding: 0.6rem 1.25rem;
+        background: #fffbfa;
+        border-bottom: 1px solid #fce8e6;
+        font-size: 0.8rem;
+        color: #b91c1c;
+    }
+    .nested-pipeline-steps-container {
+        display: flex;
+        flex-direction: column;
+    }
+    .pipeline-step-row-line {
+        display: flex;
+        align-items: center;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.9rem;
+    }
+    .pipeline-step-row-line:last-child {
+        border-bottom: none;
+    }
+    .phase-category-column {
+        width: 14rem;
+        color: #64748b;
+        font-weight: 500;
+    }
+    .phase-specification-column {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .specification-main-title-text {
+        font-weight: 600;
+        color: #1e293b;
+    }
+    .geography-flag-badge-pill {
+        padding: 0.1rem 0.4rem;
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.25rem;
+        font-size: 0.75rem;
+        color: #475569;
+        font-weight: 500;
+    }
+    .phase-impact-value-column {
+        font-weight: 600;
+        color: #334155;
+        text-align: right;
+        width: 8rem;
+    }
+    .loading-state-fullscreen-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 8rem 2rem;
+        color: #94a3b8;
+        font-size: 0.95rem;
+    }
+    .inline-dropdown-filter-strip {
+        display: flex;
+        flex-wrap: wrap; /* Allows wrap down fluidly on narrow screens */
+        gap: 0.5rem;
+        align-items: center;
+    }
+    .custom-select-wrapper {
+        display: inline-flex;
+        align-items: center;
+        background: inherit;
+        border: 1px solid #000000;
+        border-radius: 0.5rem;
+        padding: 0.35rem 0.75rem;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    /* .custom-select-wrapper:focus-within {
+        border-color: #059669;
+        box-shadow: 0 0 0 3px rgba(5, 149, 105, 0.06);
+    } */
+    .select-prefix-lbl {
+        font-size: 0.85rem;
+        color: #64748b;
+        margin-right: 0.25rem;
+        white-space: nowrap;
+    }
+    .custom-select-wrapper select {
+        border: none;
+        background: transparent;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #1e293b;
+        cursor: pointer;
+        outline: none;
+        padding-right: 1.25rem;
+        appearance: none; /* Strip native browser down-arrow */
+        /* Render high-fidelity chevron vectors directly via CSS vector background injection */
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right center;
+        background-size: 0.75rem;
+    }
+    .skeleton-pulse {
+        opacity: 0.6;
+        animation: pulse 1.5s infinite ease-in-out;
+    }
+    .table-skeleton-loader {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 2rem 0;
+    }
+    .skeleton-line-row {
+        height: 2.5rem;
+        width: 100%;
+        background-color: #f1f5f9;
+        border-radius: 0.5rem;
+        animation: pulse 1.5s infinite ease-in-out;
+    }
+    .share-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: rgba(15, 23, 42, 0.38);
+    backdrop-filter: blur(2px);
+}
+    .share-modal {
+        width: min(480px, calc(100vw - 2rem));
+        background: #ffffff;
+        border-radius: 1rem;
+        box-shadow:
+            0 25px 60px rgba(15, 23, 42, 0.20),
+            0 5px 20px rgba(15, 23, 42, 0.10);
+        overflow: hidden;
+        animation: share-modal-in 0.16s ease-out;
+    }
+    @keyframes share-modal-in {
+        from {
+            opacity: 0;
+            transform: translateY(8px) scale(0.985);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+    .share-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    .share-modal-header h2 {
+        margin: 0;
+        color: #111827;
+        font-size: 1.15rem;
+        font-weight: 700;
+    }
+    .share-close-btn {
+        width: 2rem;
+        height: 2rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        background: transparent;
+        color: #94a3b8;
+        font-size: 1.5rem;
+        line-height: 1;
+        cursor: pointer;
+    }
+    .share-close-btn:hover {
+        color: #334155;
+    }
+    /* Visibility */
+    .share-visibility-section {
+        padding: 1.25rem 1.5rem;
+    }
+    .share-visibility-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+    .share-visibility-title {
+        color: #111827;
+        font-size: 0.95rem;
+        font-weight: 700;
+        margin-bottom: 0.45rem;
+    }
+    .share-visibility-description {
+        max-width: 330px;
+        color: #64748b;
+        font-size: 0.82rem;
+        line-height: 1.45;
+    }
+    /* Toggle */
+    .visibility-toggle {
+        position: relative;
+        width: 44px;
+        height: 26px;
+        flex-shrink: 0;
+        padding: 0;
+        border: none;
+        border-radius: 999px;
+        background: #cbd5e1;
+        cursor: pointer;
+        transition:
+            background 0.15s ease,
+            opacity 0.15s ease;
+    }
+    .visibility-toggle.enabled {
+        background: #374151;
+    }
+    .visibility-toggle:disabled {
+        opacity: 0.55;
+        cursor: wait;
+    }
+    .toggle-knob {
+        position: absolute;
+        width: 20px;
+        height: 20px;
+        top: 3px;
+        left: 3px;
+        background: white;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        transition: transform 0.15s ease;
+    }
+    .visibility-toggle.enabled .toggle-knob {
+        transform: translateX(18px);
+    }
+    /* URL */
+    .share-url-section {
+        padding: 0 1.5rem;
+    }
+    .share-url-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .share-url-row input {
+        min-width: 0;
+        flex: 1;
+        height: 38px;
+        padding: 0 0.75rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.5rem;
+        color: #334155;
+        background: #ffffff;
+        font-size: 0.78rem;
+        outline: none;
+        text-overflow: ellipsis;
+    }
+    .share-url-row input:focus {
+        border-color: #94a3b8;
+    }
+    .share-icon-btn {
+        width: 38px;
+        height: 38px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.5rem;
+        background: #ffffff;
+        color: #475569;
+        cursor: pointer;
+        text-decoration: none;
+    }
+    .share-icon-btn:hover {
+        background: #f8fafc;
+        color: #111827;
+    }
+    .share-icon-btn svg {
+        width: 18px;
+        height: 18px;
+    }
+    /* QR */
+    .share-qr-section {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 1.25rem 1.5rem 1.5rem;
+    }
+    .share-qr-code {
+        width: 150px;
+        height: 150px;
+        display: block;
+        margin: 0.25rem auto 1.25rem;
+        object-fit: contain;
+    }
+    .download-qr-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.55rem 0.85rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.5rem;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .download-qr-btn:hover {
+        background: #f8fafc;
+    }
+    .download-qr-btn svg {
+        width: 16px;
+        height: 16px;
+    }
+    /* Private state */
+    .share-private-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 2rem 2rem 2.25rem;
+        text-align: center;
+    }
+    .private-icon {
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 0.75rem;
+        border-radius: 50%;
+        background: #f1f5f9;
+        font-size: 1.1rem;
+    }
+    .share-private-state strong {
+        color: #111827;
+        font-size: 0.9rem;
+    }
+    .share-private-state p {
+        max-width: 340px;
+        margin: 0.5rem 0 0;
+        color: #64748b;
+        font-size: 0.82rem;
+        line-height: 1.5;
+    }
+    /* Loading */
+    .share-loading {
+        padding: 3rem 1.5rem;
+        text-align: center;
+        color: #64748b;
+        font-size: 0.85rem;
+    }
+    /* Error */
+    .share-error {
+        margin: 0 1.5rem 1.25rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid #fecaca;
+        border-radius: 0.5rem;
+        background: #fef2f2;
+        color: #b91c1c;
+        font-size: 0.8rem;
+    }
+    /* Mobile */
+    @media (max-width: 640px) {
+        .share-modal-backdrop {
+            align-items: flex-end;
+            padding: 0;
+        }
+        .share-modal {
+            width: 100%;
+            max-height: 90vh;
+            border-radius: 1rem 1rem 0 0;
+        }
+        .share-visibility-row {
+            align-items: flex-start;
+        }
+    }
+
+        .pef-total-summary-card {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .pef-details-toggle {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .pef-indicator-table-card {
+            overflow-x: auto;
+        }
+
+        .pef-indicator-table-head,
+        .pef-indicator-table-row {
+            min-width: 760px;
+        }
+    @keyframes pulse {
+        0% { opacity: 0.5; background-color: #f1f5f9; }
+        50% { opacity: 0.8; background-color: #e2e8f0; }
+        100% { opacity: 0.5; background-color: #f1f5f9; }
+    }
+
+
+    /* ================================================================
+     * PEF DEMO LAYER STYLES
+     * ================================================================ */
+    .dpp-detail-canvas:has(.pef-demo-shell) .view-tabs-navigation-strip,
+    .dpp-detail-canvas:has(.pef-demo-shell) .pef-total-summary-card,
+    .dpp-detail-canvas:has(.pef-demo-shell) .carbon-mass-summary-container,
+    .dpp-detail-canvas:has(.pef-demo-shell) .proportional-scale-ribbon-track,
+    .dpp-detail-canvas:has(.pef-demo-shell) .legend-callout-grid,
+    .dpp-detail-canvas:has(.pef-demo-shell) .section-title-toolbar-row,
+    .dpp-detail-canvas:has(.pef-demo-shell) .component-ledger-stack,
+    .dpp-detail-canvas:has(.pef-demo-shell) .pef-indicator-table-card,
+    .dpp-detail-canvas:has(.pef-demo-shell) .pef-indicator-empty-state {
+        display: none;
+    }
+
+    /* Keep the existing CO₂eq filter row intact; only PEF hides factory
+       because the reference PEF screen uses SKU + Period. */
+    .dpp-detail-canvas:has(.pef-demo-shell) .inline-dropdown-filter-strip .custom-select-wrapper:nth-child(3) {
+        display: none;
+    }
+
+    .pef-demo-shell {
+        width: 100%;
+    }
+
+    .pef-demo-tab-strip {
+        display: flex;
+        gap: 1.5rem;
+        border-bottom: 1px solid #e2e8f0;
+        margin-bottom: 1.5rem;
+    }
+
+    .pef-demo-tab {
+        position: relative;
+        border: 0;
+        background: transparent;
+        padding: 0.75rem 0.25rem;
+        color: #64748b;
+        font-size: 0.95rem;
+        font-weight: 500;
+        cursor: pointer;
+    }
+
+    .pef-demo-tab.active {
+        color: #0f172a;
+        font-weight: 600;
+    }
+
+    .pef-demo-tab.active::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 2px;
+        background: #0f172a;
+    }
+
+    .pef-demo-summary-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.75rem;
+        color: #64748b;
+        font-size: 0.95rem;
+    }
+
+    .pef-demo-summary-row strong {
+        color: #0f172a;
+        font-weight: 700;
+    }
+
+    .pef-demo-summary-row strong span {
+        color: #64748b;
+        font-weight: 600;
+    }
+
+    .pef-demo-ribbon-track {
+        display: flex;
+        width: 100%;
+        height: 0.95rem;
+        overflow: hidden;
+        gap: 3px;
+        background: #f1f5f9;
+        margin-bottom: 1rem;
+        border-radius: 3px;
+    }
+
+    .pef-demo-ribbon-segment {
+        min-width: 1px;
+        height: 100%;
+        box-sizing: border-box;
+    }
+
+    .pef-demo-legend-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.9rem 1.25rem;
+        padding-bottom: 1.75rem;
+        margin-bottom: 1.75rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .pef-demo-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        color: #475569;
+        font-size: 0.82rem;
+    }
+
+    .pef-demo-legend-dot {
+        width: 0.65rem;
+        height: 0.65rem;
+        border-radius: 3px;
+        flex: 0 0 auto;
+    }
+
+    .pef-demo-legend-item strong {
+        color: #0f172a;
+    }
+
+    .pef-demo-section-title {
+        margin: 0 0 1rem 0;
+        color: #0f172a;
+        font-size: 1.08rem;
+        font-weight: 700;
+    }
+
+    .pef-demo-component-card {
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        background: #ffffff;
+        margin-bottom: 1rem;
+    }
+
+    .pef-demo-component-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.15rem;
+        background: #ffffff;
+        border-bottom: 1px solid #e2e8f0;
+        color: #0f172a;
+        font-size: 0.92rem;
+    }
+
+    .pef-demo-component-header > div {
+        display: flex;
+        align-items: baseline;
+        gap: 0.45rem;
+        min-width: 0;
+    }
+
+    .pef-demo-component-header span {
+        color: #64748b;
+        font-weight: 400;
+    }
+
+    .pef-demo-loss-row {
+        padding: 0.55rem 1.15rem;
+        background: #fffbfa;
+        border-bottom: 1px solid #fce8e6;
+        color: #b91c1c;
+        font-size: 0.78rem;
+    }
+
+    .pef-demo-step-list {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .pef-demo-step-row {
+        display: grid;
+        grid-template-columns: 8rem minmax(0, 1fr) 11rem;
+        align-items: center;
+        min-height: 3.1rem;
+        gap: 1rem;
+        padding: 0.8rem 1.15rem;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.84rem;
+    }
+
+    .pef-demo-step-row:last-child {
+        border-bottom: 0;
+    }
+
+    .pef-demo-step-kind {
+        color: #64748b;
+        font-weight: 500;
+    }
+
+    .pef-demo-step-name {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-width: 0;
+        color: #1e293b;
+        font-weight: 600;
+    }
+
+    .pef-demo-origin-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.12rem 0.42rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.25rem;
+        background: #f8fafc;
+        color: #475569;
+        font-size: 0.72rem;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    .pef-demo-step-value {
+        text-align: right;
+        color: #334155;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .pef-demo-indicator-card {
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.8rem;
+        background: #ffffff;
+    }
+
+    .pef-demo-indicator-data-note {
+        margin: 1rem 1rem 0;
+        padding: 0.75rem 0.9rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.55rem;
+        background: #f8fafc;
+        color: #64748b;
+        font-size: 0.79rem;
+        line-height: 1.45;
+    }
+
+    .pef-demo-indicator-ribbon {
+        display: flex;
+        gap: 2px;
+        padding: 1rem 1rem 0;
+        height: 0.85rem;
+        box-sizing: content-box;
+        background: #ffffff;
+    }
+
+    .pef-demo-indicator-slice {
+        min-width: 1px;
+        height: 0.75rem;
+        border-radius: 0.3rem;
+    }
+
+    .pef-demo-indicator-table-head,
+    .pef-demo-indicator-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(8rem, 0.8fr) minmax(10rem, 1fr) minmax(10rem, 1fr);
+        column-gap: 1rem;
+        align-items: center;
+    }
+
+    .pef-demo-indicator-table-head {
+        padding: 1rem 1.15rem;
+        border-bottom: 1px solid #e5e7eb;
+        color: #6b7280;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    .pef-demo-indicator-row {
+        min-height: 3.1rem;
+        padding: 0.8rem 1.15rem;
+        border-bottom: 1px solid #f1f5f9;
+        color: #1f2937;
+        font-size: 0.86rem;
+    }
+
+    .pef-demo-indicator-row:last-child {
+        border-bottom: 0;
+    }
+
+    .pef-demo-indicator-name {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        min-width: 0;
+    }
+
+    .pef-demo-indicator-dot {
+        width: 0.7rem;
+        height: 0.7rem;
+        border-radius: 0.2rem;
+        flex: 0 0 auto;
+    }
+
+    .pef-demo-number,
+    .pef-demo-impact-number {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .pef-demo-number.strong {
+        font-weight: 600;
+    }
+
+    .pef-demo-impact-number {
+        display: inline-flex;
+        align-items: baseline;
+        justify-content: flex-end;
+        gap: 0.35rem;
+        white-space: nowrap;
+        font-weight: 500;
+    }
+
+    .pef-demo-impact-number span {
+        color: #94a3b8;
+        font-size: 0.74rem;
+    }
+
+    .pef-demo-insights-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    .pef-demo-insight-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+        min-height: 8.5rem;
+        padding: 1.1rem 1.15rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.8rem;
+        background: #ffffff;
+    }
+
+    .pef-demo-insight-kicker {
+        color: #94a3b8;
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    .pef-demo-insight-card strong {
+        color: #0f172a;
+        font-size: 1rem;
+    }
+
+    .pef-demo-insight-value {
+        color: #64748b;
+        font-size: 0.82rem;
+        line-height: 1.45;
+    }
+
+    /* ================================================================
+       CO₂eq THEME — MATCH THE CURRENT PEF PAGE VISUAL LANGUAGE
+       No markup/data changes required.
+       ================================================================ */
+
+    /* ---------- Tabs ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell)) .view-tabs-navigation-strip {
+        display: flex;
+        gap: 1.5rem;
+        border-bottom: 1px solid #e2e8f0;
+        margin-bottom: 1.5rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell)) .tab-nav-btn {
+        position: relative;
+        border: 0;
+        background: transparent;
+        padding: 0.75rem 0.25rem;
+        color: #64748b;
+        font-size: 0.95rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: color 0.15s ease;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell)) .tab-nav-btn:hover {
+        color: #0f172a;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell)) .tab-nav-btn.active {
+        color: #0f172a;
+        font-weight: 600;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell)) .tab-nav-btn.active::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 2px;
+        background: #0f172a;
+    }
+
+
+    /* ---------- Summary ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .carbon-mass-summary-container {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 0.75rem;
+        color: #64748b;
+        font-size: 0.95rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .carbon-mass-summary-container .dark-val {
+        color: #0f172a;
+        font-weight: 700;
+    }
+
+
+    /* ---------- Lifecycle ribbon ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .proportional-scale-ribbon-track {
+        display: flex;
+        width: 100%;
+        height: 0.95rem;
+        overflow: hidden;
+        gap: 3px;
+        background: #f1f5f9;
+        margin-bottom: 1rem;
+        border-radius: 3px;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .proportional-scale-ribbon-track .ribbon-slice {
+        min-width: 1px;
+        height: 100%;
+        box-sizing: border-box;
+        border-right: none !important;
+        border-radius: 0 !important;
+    }
+
+
+    /* ---------- Lifecycle legend ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .legend-callout-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.9rem 1.25rem;
+        padding-bottom: 1.75rem;
+        margin-bottom: 1.75rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        color: #475569;
+        font-size: 0.82rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .legend-item .square {
+        width: 0.65rem;
+        height: 0.65rem;
+        flex: 0 0 auto;
+        border-radius: 3px;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .legend-item .label-txt {
+        color: #475569;
+        font-size: 0.82rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .legend-item .dark-pct {
+        color: #0f172a;
+        font-weight: 600;
+    }
+
+
+    /* ---------- Section title ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .section-title-toolbar-row {
+        margin-bottom: 1rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .section-title-toolbar-row h3 {
+        margin: 0 0 1rem 0;
+        color: #0f172a;
+        font-size: 1.08rem;
+        font-weight: 700;
+    }
+
+
+    /* ---------- Component cards ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .component-card-node {
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        background: #ffffff;
+        margin-bottom: 1rem;
+    }
+
+
+    /* ---------- Component header ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .component-card-header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.15rem;
+        background: #ffffff;
+        border-bottom: 1px solid #e2e8f0;
+        color: #0f172a;
+        font-size: 0.92rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .part-meta-title {
+        display: flex;
+        align-items: baseline;
+        gap: 0.45rem;
+        min-width: 0;
+        font-size: 0.92rem;
+        color: #0f172a;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .part-meta-title strong {
+        color: #0f172a;
+        font-weight: 700;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .weight-distribution-ratio {
+        color: #64748b;
+        font-size: 0.82rem;
+        font-weight: 400;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .part-absolute-calculated-impact {
+        color: #0f172a;
+        font-size: 0.92rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+
+    /* ---------- Loss row ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .yield-parameters-bar {
+        padding: 0.55rem 1.15rem;
+        background: #fffbfa;
+        border-bottom: 1px solid #fce8e6;
+        color: #b91c1c;
+        font-size: 0.78rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .yield-parameters-bar strong {
+        font-weight: 700;
+    }
+
+
+    /* ---------- Pipeline list ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .nested-pipeline-steps-container {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .pipeline-step-row-line {
+        display: grid !important;
+        grid-template-columns: 8rem minmax(0, 1fr) 11rem;
+        align-items: center;
+        min-height: 3.1rem;
+        gap: 1rem;
+        padding: 0.8rem 1.15rem !important;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.84rem;
+        position: relative;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .pipeline-step-row-line:last-child {
+        border-bottom: 0;
+    }
+
+
+    /* ---------- Pipeline phase ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .phase-category-column {
+        width: auto;
+        color: #64748b;
+        font-weight: 500;
+    }
+
+
+    /* ---------- Pipeline specification ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .phase-specification-column {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-width: 0;
+        flex: initial;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .specification-main-title-text {
+        color: #1e293b;
+        font-weight: 600;
+    }
+
+
+    /* ---------- Origin badge ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .geography-flag-badge-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.12rem 0.42rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.25rem;
+        background: #f8fafc;
+        color: #475569;
+        font-size: 0.72rem;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+
+    /* ---------- Pipeline value ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .phase-impact-value-column {
+        width: auto;
+        color: #334155;
+        text-align: right;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+
+    /* ---------- Identity/filter area ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .product-identity-badge-card {
+        margin-bottom: 2rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .mock-product-thumbnail-box {
+        border-color: #e2e8f0;
+        border-radius: 0.75rem;
+        background: #ffffff;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .product-header-title {
+        color: #0f172a;
+        font-size: 1.5rem;
+        font-weight: 700;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .category-tag-pill {
+        background: #f1f5f9;
+        color: #475569;
+        border-radius: 0.375rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .sub-measurements-label {
+        color: #64748b;
+    }
+
+
+    /* ---------- Framework selector ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .framework-selector-line {
+        margin-bottom: 2rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .framework-selector-line .lbl {
+        color: #64748b;
+        font-size: 0.82rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .framework-dropdown {
+        border: 1px solid #cbd5e1;
+        border-radius: 0.5rem;
+        padding: 0.35rem 0.6rem;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.84rem;
+    }
+
+
+    /* ---------- Filters ---------- */
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .custom-select-wrapper {
+        border: 1px solid #dbe2ea;
+        border-radius: 0.5rem;
+        background: #ffffff;
+        padding: 0.35rem 0.75rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .select-prefix-lbl {
+        color: #64748b;
+        font-size: 0.82rem;
+    }
+
+    .dpp-detail-canvas:not(:has(.pef-demo-shell))
+        .custom-select-wrapper select {
+        color: #1e293b;
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+
+
+    /* ---------- Mobile ---------- */
+
+    @media (max-width: 760px) {
+        .dpp-detail-canvas:not(:has(.pef-demo-shell))
+            .carbon-mass-summary-container {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.35rem;
+        }
+
+        .dpp-detail-canvas:not(:has(.pef-demo-shell))
+            .pipeline-step-row-line {
+            grid-template-columns: 1fr;
+            gap: 0.35rem;
+        }
+
+        .dpp-detail-canvas:not(:has(.pef-demo-shell))
+            .phase-impact-value-column {
+            text-align: left;
+        }
+
+        .dpp-detail-canvas:not(:has(.pef-demo-shell))
+            .component-card-header-row {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .dpp-detail-canvas:not(:has(.pef-demo-shell))
+            .part-absolute-calculated-impact {
+            width: 100%;
+        }
+
+        .dpp-detail-canvas:not(:has(.pef-demo-shell))
+            .phase-specification-column {
+            flex-wrap: wrap;
+        }
+    }
+
+    @media (max-width: 760px) {
+        .pef-demo-summary-row {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.35rem;
+        }
+
+        .pef-demo-step-row {
+            grid-template-columns: 1fr;
+            gap: 0.35rem;
+        }
+
+        .pef-demo-step-value {
+            text-align: left;
+        }
+
+        .pef-demo-indicator-card {
+            overflow-x: auto;
+        }
+
+        .pef-demo-indicator-table-head,
+        .pef-demo-indicator-row {
+            min-width: 760px;
+        }
+
+        .pef-demo-insights-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+</style>

@@ -1,0 +1,854 @@
+You are a senior frontend engineer specializing in modern SaaS, climate-tech and data visualization products.
+
+Build the frontend interaction layer for a premium sustainability software platform called Cariman.
+
+PRODUCT:
+Cariman is a Product Carbon Intelligence Platform. It helps companies:
+1. Measure carbon emissions
+2. Calculate Product LCA
+3. Manage suppliers and supply-chain data
+4. Generate Digital Product Passports
+5. Create sustainability reports
+6. Identify carbon hotspots
+7. Model decarbonization opportunities
+8. Interact with carbon data through an AI Copilot
+
+IMPORTANT:
+The website should be INSPIRED by the interaction quality and frontend architecture of Carbonfact, but must NOT copy Carbonfact's proprietary code, branding, text, assets or exact visual implementation.
+
+Use the uploaded Carbonfact HTML only as a reference for frontend interaction patterns such as:
+- sticky navigation
+- mega menu
+- scroll-driven sections
+- active-card detection
+- dynamic background changes
+- accordions
+- automatic accordion cycling
+- testimonial/content sliders
+- responsive behavior
+- popup/modal interactions
+- smooth UI transitions
+
+BRAND:
+Name: KARUMEN
+Meaning: Carbon in Tamil
+Positioning: Product Carbon Intelligence Platform
+Tagline: "Know your carbon. Change your product."
+
+VISUAL IDENTITY:
+Primary background: #F7F8F5
+Primary text: #101312
+Graphite: #1B211F
+Secondary text: #737B75
+Border: #DDE2DE
+Carbon Green: #5F8F68
+Carbon Lime: #B9E769
+Warning: #D7A84D
+Critical: #C96B5B
+
+Typography:
+Use Inter.
+Weights: 400, 500, 600, 700.
+
+DESIGN PRINCIPLE:
+Cariman should feel like a sophisticated data/technology company that solves climate problems.
+Do NOT make it look like a generic green sustainability website.
+Use green as an accent rather than covering the entire interface in green.
+
+TECH STACK:
+Use:
+- Svelte
+- TypeScript
+- Tailwind CSS
+- Framer Motion for animation
+- Recharts or another lightweight charting library where appropriate
+- Lucide for icons
+
+Do NOT use jQuery.
+Do NOT use unnecessary animation libraries.
+Keep the JavaScript modular and production-ready.
+
+--------------------------------------------------
+1. GLOBAL APPLICATION STRUCTURE
+--------------------------------------------------
+
+Create a reusable application architecture:
+
+/app
+/components
+  /layout
+  /navigation
+  /hero
+  /dashboard
+  /carbon
+  /lca
+  /dpp
+  /suppliers
+  /reports
+  /decarbonization
+  /copilot
+  /animations
+/lib
+/hooks
+/data
+/types
+
+Create reusable components rather than writing one giant page.
+
+Use TypeScript interfaces for:
+- Product
+- Supplier
+- CarbonFootprint
+- EmissionSource
+- LCAResult
+- DPP
+- CarbonInsight
+- Report
+- DecarbonizationScenario
+
+--------------------------------------------------
+2. NAVIGATION
+--------------------------------------------------
+
+Create a sticky responsive navbar.
+
+Desktop:
+
+KARUMEN
+Product
+Solutions
+Data
+Resources
+Company
+
+Right:
+Sign in
+Book a demo
+
+The navbar should:
+- remain visible while scrolling
+- become slightly more compact after scrolling
+- transition background from transparent to solid
+- add subtle backdrop blur
+- animate smoothly
+- maintain high z-index
+- work correctly on mobile
+
+Create a mega menu for Product.
+
+Product categories:
+
+MEASURE
+Carbon Accounting
+
+UNDERSTAND
+Product LCA
+
+CONNECT
+Digital Product Passport
+
+MANAGE
+Suppliers
+Supply Chain
+
+REDUCE
+Decarbonization
+
+REPORT
+CSRD / ESG Reporting
+
+INTELLIGENCE
+AI Copilot
+
+Mega menu behavior:
+- open on click
+- optionally open on hover for desktop
+- close when clicking outside
+- close when pressing Escape
+- animate opacity and vertical movement
+- trap focus where appropriate
+- support keyboard navigation
+
+--------------------------------------------------
+3. HERO INTERACTION
+--------------------------------------------------
+
+Create a premium hero section.
+
+Headline:
+
+"Carbon intelligence for every product."
+
+Subheading:
+
+"Measure product footprints, understand your supply chain, and turn sustainability data into action."
+
+Buttons:
+- Explore Cariman 
+- Book a demo
+
+Hero should have an animated carbon visualization.
+
+Create a particle/data-flow effect.
+
+Particles should:
+- appear gradually
+- move subtly
+- connect into data structures
+- respond slightly to mouse movement
+- remain performant
+- respect prefers-reduced-motion
+
+Do NOT create an overly flashy particle animation.
+
+The animation should communicate:
+RAW DATA → CARBON DATA → INSIGHT
+
+--------------------------------------------------
+4. SCROLL-DRIVEN PRODUCT STORY
+--------------------------------------------------
+
+Create a scroll-driven section with four stages:
+
+01 MEASURE
+02 UNDERSTAND
+03 CONNECT
+04 REDUCE
+
+As the user scrolls:
+- detect which section is currently visible
+- update the active navigation indicator
+- update the visualization
+- update the background/accent state
+- animate content into view
+- keep the main visual sticky
+
+Use IntersectionObserver rather than continuously running expensive scroll handlers.
+
+The active section should be determined using a central viewport threshold.
+
+Structure:
+
+<StickyVisual>
+  <DynamicCarbonVisualization />
+</StickyVisual>
+
+<ScrollSections>
+  <MeasureSection />
+  <UnderstandSection />
+  <ConnectSection />
+  <ReduceSection />
+</ScrollSections>
+
+When the active section changes:
+- previous section becomes inactive
+- new section becomes active
+- visualization changes
+- progress indicator updates
+
+--------------------------------------------------
+5. CARBON ACCOUNTING DASHBOARD
+--------------------------------------------------
+
+Create a dashboard component.
+
+Dashboard KPIs:
+
+Total Carbon Footprint
+284.9 tCO₂e
+
+Products
+1,248
+
+Suppliers
+186
+
+Data Quality
+87%
+
+Year-over-year change
+-18.4%
+
+Create animated KPI counters.
+
+Counter behavior:
+- animate from 0 to the actual number
+- start animation only when the card becomes visible
+- don't repeatedly restart animation
+- support reduced motion
+
+Create a carbon trend chart.
+
+Data:
+
+January
+February
+March
+April
+May
+June
+July
+August
+
+Show:
+- total footprint
+- previous period
+- percentage change
+
+Chart interactions:
+- hover tooltip
+- animated line
+- responsive width
+- accessible labels
+- no excessive decoration
+
+--------------------------------------------------
+6. CARBON HOTSPOT VISUALIZATION
+--------------------------------------------------
+
+Create a hotspot component.
+
+Categories:
+
+Materials — 61%
+Manufacturing — 24%
+Transportation — 9%
+Packaging — 4%
+Other — 2%
+
+Use an interactive horizontal bar visualization.
+
+On hover:
+- highlight selected category
+- show exact percentage
+- show absolute emissions
+- show explanation
+
+Example:
+
+Materials
+61%
+173.8 tCO₂e
+
+Use the color system:
+low → green
+medium → yellow
+high → orange
+critical → red
+
+Keep the rest of the interface neutral.
+
+--------------------------------------------------
+7. PRODUCT EXPLORER
+--------------------------------------------------
+
+Create a Product Explorer.
+
+Columns:
+
+Product
+Category
+Supplier
+Carbon Footprint
+Data Quality
+Status
+
+Example products:
+
+Classic T-shirt
+Denim Jean
+Running Shoe
+Hoodie
+
+Features:
+- search
+- filtering
+- sorting
+- pagination
+- row hover
+- expandable details
+- status badges
+
+When clicking a product:
+open a product detail drawer.
+
+Drawer should contain:
+
+Product information
+Carbon footprint
+Material breakdown
+Manufacturing
+Transportation
+Packaging
+Supplier information
+LCA status
+DPP status
+
+Animate drawer from right side.
+
+--------------------------------------------------
+8. PRODUCT LCA EXPERIENCE
+--------------------------------------------------
+
+Create an LCA interface.
+
+Stages:
+
+Materials
+Manufacturing
+Transportation
+Packaging
+Use
+End of Life
+
+Display a visual lifecycle.
+
+Allow the user to select a product and see:
+
+Total CO₂e
+Material contribution
+Manufacturing contribution
+Transport contribution
+End-of-life contribution
+
+Create animated transitions between stages.
+
+Use a clean timeline/flow visualization.
+
+--------------------------------------------------
+9. SUPPLIER MANAGEMENT
+--------------------------------------------------
+
+Create a supplier dashboard.
+
+Display:
+
+Supplier
+Country
+Products
+Data completeness
+Carbon intensity
+Verification status
+
+Add filters:
+- country
+- verification
+- data quality
+- carbon intensity
+
+Supplier detail view should show:
+
+Supplier profile
+Products supplied
+Emission factors
+Data submissions
+Verification
+Carbon contribution
+
+Create a data-quality indicator.
+
+Example:
+
+Data Quality
+87%
+
+Verified
+72%
+
+Estimated
+18%
+
+Missing
+10%
+
+--------------------------------------------------
+10. DIGITAL PRODUCT PASSPORT
+--------------------------------------------------
+
+Create an interactive DPP page.
+
+Product Passport should include:
+
+Product name
+Product image
+Product ID
+Carbon footprint
+Materials
+Manufacturing location
+Supplier
+Recyclability
+Repairability
+Traceability
+Certifications
+
+Create a public-facing DPP preview.
+
+Add:
+- QR code placeholder
+- share button
+- download button
+- public/private status
+
+The DPP should feel like a premium digital product identity, not a compliance document.
+
+--------------------------------------------------
+11. DECARBONIZATION SCENARIO BUILDER
+--------------------------------------------------
+
+Create a "What if?" interface.
+
+Example:
+
+"What happens if we switch 50% of cotton suppliers?"
+
+Show:
+
+Current footprint
+Projected footprint
+Reduction
+Cost impact
+
+Create interactive sliders:
+
+Supplier change
+Material change
+Transport change
+Energy change
+
+When the slider changes:
+- update projected emissions
+- update percentage reduction
+- animate chart
+- update savings
+- update scenario summary
+
+Example:
+
+Current:
+284.9 tCO₂e
+
+Scenario:
+241.7 tCO₂e
+
+Reduction:
+15.2%
+
+--------------------------------------------------
+12. AI COPILOT
+--------------------------------------------------
+
+Create an AI Copilot interface.
+
+Floating button:
+
+AskCariman 
+
+When clicked:
+open a right-side panel.
+
+Example user questions:
+
+"Why did our footprint increase this quarter?"
+
+"Which suppliers contribute the most emissions?"
+
+"Which products have the highest carbon intensity?"
+
+"Show me our biggest reduction opportunities."
+
+The interface should contain:
+- chat messages
+- suggested questions
+- loading state
+- typing indicator
+- generated insight cards
+- chart responses
+- action buttons
+
+For now, use mocked responses.
+
+Architecture must make it easy to connect a real AI API later.
+
+Example response:
+
+Your footprint increased 12.4%.
+
+Main contributors:
+
+Cotton suppliers +8.2%
+Transportation +2.1%
+Packaging +1.4%
+
+Top contributor:
+Supplier XYZ
+
+[Investigate supplier]
+
+--------------------------------------------------
+13. ACCORDION SYSTEM
+--------------------------------------------------
+
+Create reusable accordion components.
+
+Use for:
+- product explanations
+- FAQ
+- methodology
+- reporting standards
+- data-quality explanations
+
+Behavior:
+- first item optionally active
+- click opens item
+- previous item closes
+- smooth height animation
+- associated image/visual changes
+- keyboard accessible
+
+Support optional auto-cycle.
+
+Auto-cycle should:
+- run every 4 seconds
+- stop when user interacts
+- restart after a configurable delay
+- stop completely when prefers-reduced-motion is enabled
+
+--------------------------------------------------
+14. CAROUSEL SYSTEM
+--------------------------------------------------
+
+Create reusable carousel components.
+
+Use for:
+- customer stories
+- case studies
+- product examples
+- testimonials
+
+Features:
+- responsive slides per view
+- previous/next controls
+- keyboard support
+- touch/swipe
+- pagination
+- accessibility labels
+- pause automatic movement on interaction
+
+Breakpoints:
+
+Mobile:
+1–1.2 cards
+
+Tablet:
+1.5–2 cards
+
+Desktop:
+2.5–3.5 cards
+
+--------------------------------------------------
+15. MODAL / POPUP SYSTEM
+--------------------------------------------------
+
+Create reusable modal functionality.
+
+Use for:
+- Book a demo
+- Product video
+- Product details
+- Data-source details
+
+Behavior:
+- background overlay
+- fade/scale animation
+- Escape closes
+- clicking outside closes
+- body scroll locked
+- focus trapped
+- restore focus after closing
+
+--------------------------------------------------
+16. RESPONSIVE DESIGN
+--------------------------------------------------
+
+Desktop:
+1440px+
+Full navigation
+Multi-column dashboard
+Large charts
+
+Tablet:
+768–1439px
+Reduced navigation
+Responsive cards
+2-column layouts
+
+Mobile:
+<768px
+
+Use:
+- hamburger menu
+- stacked cards
+- horizontal scrolling where appropriate
+- collapsible filters
+- bottom sheets instead of large desktop modals
+- responsive charts
+
+Do not simply shrink desktop layouts.
+Design mobile interactions intentionally.
+
+--------------------------------------------------
+17. PERFORMANCE
+--------------------------------------------------
+
+Prioritize performance.
+
+Use:
+- IntersectionObserver
+- requestAnimationFrame only where required
+- lazy loading
+- dynamic imports
+- memoization where useful
+- CSS transforms for animations
+- avoid layout thrashing
+- avoid unnecessary React re-renders
+
+Particle animation must not consume excessive CPU.
+
+Charts should not re-render unnecessarily.
+
+--------------------------------------------------
+18. ACCESSIBILITY
+--------------------------------------------------
+
+Implement:
+
+WCAG-conscious interactions.
+
+Requirements:
+- keyboard navigation
+- focus states
+- ARIA labels
+- semantic HTML
+- accessible buttons
+- accessible modals
+- accessible charts where possible
+- reduced-motion support
+- sufficient contrast
+
+Respect:
+
+@media (prefers-reduced-motion: reduce)
+
+When enabled:
+- disable particle animation
+- disable automatic carousel movement
+- reduce transition durations
+- remove unnecessary parallax
+
+--------------------------------------------------
+19. DATA ARCHITECTURE
+--------------------------------------------------
+
+Do not hardcode data directly inside visual components.
+
+Create mock data files:
+
+products.ts
+suppliers.ts
+carbon.ts
+lca.ts
+dpp.ts
+reports.ts
+scenarios.ts
+copilot.ts
+
+Components should consume typed data.
+
+Example:
+
+interface CarbonMetric {
+  value: number;
+  unit: string;
+  change: number;
+  period: string;
+}
+
+This will allow the mock data to later be replaced by APIs.
+
+--------------------------------------------------
+20. STATE MANAGEMENT
+--------------------------------------------------
+
+Create clean state management for:
+
+- active navigation
+- open mega menu
+- selected product
+- filters
+- dashboard period
+- selected supplier
+- LCA stage
+- DPP state
+- decarbonization scenario
+- Copilot state
+- modal state
+
+Do not create unnecessary global state.
+
+Use local component state where appropriate.
+
+--------------------------------------------------
+21. CODE QUALITY
+--------------------------------------------------
+
+Follow these rules:
+
+- TypeScript
+- reusable components
+- clear naming
+- no duplicated logic
+- no giant component files
+- no inline business logic inside presentation components
+- comments only where logic is non-obvious
+- no console errors
+- no unused dependencies
+- no unnecessary libraries
+
+Create reusable hooks such as:
+
+useScrollProgress()
+useIntersectionActive()
+useAnimatedCounter()
+useMediaQuery()
+useReducedMotion()
+useModal()
+useCarousel()
+
+--------------------------------------------------
+22. FINAL UX PRINCIPLE
+--------------------------------------------------
+
+The entire Cariman experience should communicate:
+
+DATA → CARBON → INSIGHT → ACTION
+
+The user should never feel lost.
+
+Every dashboard screen should answer:
+
+1. What is happening?
+2. Why is it happening?
+3. Where is the problem?
+4. What can I do about it?
+
+The final frontend should feel like a premium climate intelligence platform, not a generic sustainability dashboard.
+
+Reference the interaction patterns visible in the supplied Carbonfact HTML, but create an original Cariman implementation with its own:
+- branding
+- colors
+- copy
+- component architecture
+- animations
+- data visualization
+- user experience
+- code

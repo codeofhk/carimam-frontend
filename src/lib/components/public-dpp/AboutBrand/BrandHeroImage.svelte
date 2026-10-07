@@ -1,0 +1,29 @@
+<script>
+    let { image, alt } = $props();
+</script>
+
+<div class="hero-image">
+    <img src="/images/company/1.jpeg" {alt} />
+</div>
+
+<style>
+    .hero-image {
+        overflow: hidden;
+        border: 1px solid #e2e2e2;
+        border-radius: 8px;
+        background: #f5f5f5;
+    }
+
+    img {
+        display: block;
+        width: 100%;
+        height: 470px;
+        object-fit: cover;
+    }
+
+    @media (max-width: 720px) {
+        img {
+            height: 300px;
+        }
+    }
+</style>

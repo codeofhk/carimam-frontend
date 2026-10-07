@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DPP & LCA Scrollytelling Engine</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  
+  <!-- CDNs for Three.js & Anime.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #090c10;
+      --card-bg: rgba(18, 24, 38, 0.75);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --accent: #10b981; /* Eco Green */
+      --accent-glow: rgba(16, 185, 129, 0.35);
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Fixed Canvas Container */
+    #webgl-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Long Scroll Spacer (500vh gives ample room for 5 scenes) */
+    .scroll-container {
+      position: relative;
+      height: 500vh;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* UI Overlay Layer */
+    .ui-layer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 2.5rem;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 0.4rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    /* Step Cards */
+    .step-card {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 380px;
+      padding: 1.8rem;
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      transition: transform 0.3s ease;
+      pointer-events: auto;
+    }
+
+    .card-left { left: 4rem; }
+    .card-right { right: 4rem; }
+
+    .step-card h3 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .step-card p {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 1.2rem;
+    }
+
+    .dpp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .dpp-table tr {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .dpp-table td {
+      padding: 0.5rem 0;
+    }
+
+    .dpp-table td:last-child {
+      text-align: right;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    /* Final Passport (DPP Tag Card) */
+    .passport-modal {
+      position: absolute;
+      top: 15%;
+      left: 50%;
+      transform: translate(-50%, 20px) scale(0.95);
+      width: 580px;
+      max-width: 90vw;
+      background: linear-gradient(135deg, rgba(24, 33, 47, 0.95), rgba(12, 16, 25, 0.95));
+      backdrop-filter: blur(24px);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      border-radius: 24px;
+      box-shadow: 0 0 50px var(--accent-glow), 0 30px 60px rgba(0,0,0,0.8);
+      padding: 2rem;
+      opacity: 0;
+      pointer-events: auto;
+      transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .passport-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.15);
+      padding-bottom: 1.2rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .passport-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.8rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .metric-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 0.8rem;
+      text-align: center;
+    }
+
+    .metric-value {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .metric-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 0.2rem;
+    }
+
+    /* Scroll Indicator */
+    .scroll-indicator {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .mouse-wheel {
+      width: 20px;
+      height: 32px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      position: relative;
+    }
+
+    .mouse-wheel::after {
+      content: '';
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 4px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 2px;
+      animation: wheel 1.5s infinite;
+    }
+
+    @keyframes wheel {
+      0% { transform: translate(-50%, 0); opacity: 1; }
+      100% { transform: translate(-50%, 12px); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- WebGL Background -->
+  <div id="webgl-container"></div>
+
+  <!-- UI & Scrollytelling Cards -->
+  <div class="ui-layer">
+    <header>
+      <div>
+        <h2 style="font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em;">AURA<span style="color:var(--accent);">.LCA</span></h2>
+        <p style="font-size: 0.75rem; color: var(--text-muted);">EU ESPR Digital Product Passport Engine</p>
+      </div>
+      <div class="badge">
+        <span class="badge-dot"></span>
+        <span>CIRPASS / ESPR Protocol v2.4</span>
+      </div>
+    </header>
+
+    <!-- Card 1: Cut & Sew -->
+    <div id="card-step1" class="step-card card-left">
+      <div class="badge" style="margin-bottom: 0.8rem;">Tier 1 · Assembly</div>
+      <h3>Collar & Seam Stitching</h3>
+      <p>Precision ultrasonic stitching with automated circular thread integration.</p>
+      <table class="dpp-table">
+        <tr><td>Facility</td><td>Porto, Portugal</td></tr>
+        <tr><td>Scope 1 & 2</td><td>0.85 kg CO₂e</td></tr>
+        <tr><td>Thread Spec</td><td>100% rPET Oeko-Tex 1</td></tr>
+      </table>
+    </div>
+
+    <!-- Card 2: Knit & Dyeing -->
+    <div id="card-step2" class="step-card card-right">
+      <div class="badge" style="margin-bottom: 0.8rem;">Tier 2 & 3 · Textile & Wet Process</div>
+      <h3>Woven Knit & Dye Cycle</h3>
+      <p>Closed-loop enzymatic dyeing eliminating hazardous chemical effluent.</p>
+      <table class="dpp-table">
+        <tr><td>Water Used (LCA)</td><td>18.4 L (-65%)</td></tr>
+        <tr><td>ZDHC Level</td><td>Level 3 Certified</td></tr>
+        <tr><td>Monomaterial</td><td>100% Circular Ready</td></tr>
+      </table>
+    </div>
+
+    <!-- Card 3: Raw Fiber -->
+    <div id="card-step3" class="step-card card-left">
+      <div class="badge" style="margin-bottom: 0.8rem;">Tier 4 · Raw Agriculture</div>
+      <h3>Regenerative Cotton Fiber</h3>
+      <p>Field-level satellite tracked origin with net-negative soil carbon balance.</p>
+      <table class="dpp-table">
+        <tr><td>Farm Origin</td><td>Çukurova, Turkey</td></tr>
+        <tr><td>Soil Credit (LCA)</td><td>-0.42 kg CO₂e</td></tr>
+        <tr><td>GOTS Standard</td><td>GOTS-v6 #CU8148</td></tr>
+      </table>
+    </div>
+
+    <!-- Card 4: Final Digital Product Passport -->
+    <div id="card-passport" class="passport-modal">
+      <div class="passport-header">
+        <div>
+          <span style="font-size: 0.7rem; font-family:'JetBrains Mono'; color:var(--accent);">DIGITAL PRODUCT PASSPORT</span>
+          <h2 style="font-size: 1.4rem; font-weight:800;">Aura Merino Crewneck</h2>
+          <span style="font-size: 0.75rem; color:var(--text-muted); font-family:'JetBrains Mono';">URN:EPC:ID:SGTIN:0843211.00921.A4</span>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size: 1.8rem; font-weight:900; color:var(--accent); font-family:'JetBrains Mono';">A+</div>
+          <span style="font-size: 0.65rem; color:var(--text-muted);">PEF LCA SCORE</span>
+        </div>
+      </div>
+
+      <div class="passport-metrics">
+        <div class="metric-box">
+          <div class="metric-value">2.4 kg</div>
+          <div class="metric-label">Total CO₂e</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value">19.2 L</div>
+          <div class="metric-label">Water Footprint</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value">98%</div>
+          <div class="metric-label">Circularity Index</div>
+        </div>
+      </div>
+
+      <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; margin-bottom: 1.2rem;">
+        Certified under EU Ecodesign regulation. All Tier 1–4 provenance data, verified emission factors, and repair disassembly guidelines are securely logged.
+      </p>
+
+      <button style="width:100%; padding:0.8rem; background: var(--accent); color: #000; font-weight: 700; border: none; border-radius: 12px; cursor: pointer; font-family:'Plus Jakarta Sans'; font-size: 0.85rem;">
+        Export CIRPASS Verifiable Credential
+      </button>
+    </div>
+
+    <!-- Scroll Indicator -->
+    <div class="scroll-indicator" id="scroll-hint">
+      <div class="mouse-wheel"></div>
+      <span>SCROLL TO DECONSTRUCT</span>
+    </div>
+  </div>
+
+  <!-- Spacer to trigger native browser scroll -->
+  <div class="scroll-container"></div>
+
+  <script>
+    /* =========================================================================
+       1. THREE.JS 3D SCENE SETUP
+       ========================================================================= */
+    const container = document.getElementById('webgl-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x090c10, 0.04);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 7);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    // Dynamic Knit Bump Map Generator via Canvas
+    function createKnitTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, 512, 512);
+
+      ctx.fillStyle = '#ffffff';
+      for (let y = 0; y < 512; y += 16) {
+        for (let x = 0; x < 512; x += 16) {
+          ctx.beginPath();
+          ctx.ellipse(x + 8, y + 8, 6, 3, Math.PI / 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    const knitTexture = createKnitTexture();
+    knitTexture.wrapS = THREE.RepeatWrapping;
+    knitTexture.wrapT = THREE.RepeatWrapping;
+    knitTexture.repeat.set(24, 24);
+
+    // Procedural Stylized Sweater Mesh Group
+    const garmentGroup = new THREE.Group();
+
+    // Material
+    const fabricMaterial = new THREE.MeshStandardMaterial({
+      color: 0x1f2937,
+      roughness: 0.85,
+      metalness: 0.1,
+      bumpMap: knitTexture,
+      bumpScale: 0.04,
+    });
+
+    // 1. Torso
+    const torsoGeo = new THREE.CylinderGeometry(1.2, 1.0, 2.6, 32, 16);
+    const torso = new THREE.Mesh(torsoGeo, fabricMaterial);
+    torso.position.y = 0;
+    garmentGroup.add(torso);
+
+    // 2. Collar
+    const collarGeo = new THREE.TorusGeometry(0.55, 0.12, 16, 32);
+    collarGeo.rotateX(Math.PI / 2);
+    const collar = new THREE.Mesh(collarGeo, fabricMaterial);
+    collar.position.set(0, 1.3, 0);
+    garmentGroup.add(collar);
+
+    // 3. Sleeves (Left & Right)
+    const sleeveGeo = new THREE.CylinderGeometry(0.35, 0.25, 2.2, 24);
+    
+    const leftSleeve = new THREE.Mesh(sleeveGeo, fabricMaterial);
+    leftSleeve.position.set(-1.4, 0.3, 0);
+    leftSleeve.rotation.z = Math.PI / 5;
+    garmentGroup.add(leftSleeve);
+
+    const rightSleeve = new THREE.Mesh(sleeveGeo, fabricMaterial);
+    rightSleeve.position.set(1.4, 0.3, 0);
+    rightSleeve.rotation.z = -Math.PI / 5;
+    garmentGroup.add(rightSleeve);
+
+    scene.add(garmentGroup);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0x10b981, 1.5);
+    keyLight.position.set(5, 5, 5);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0x38bdf8, 1.2);
+    fillLight.position.set(-5, -2, 3);
+    scene.add(fillLight);
+
+    /* =========================================================================
+       2. SCROLLYTELLING CAMERA KEYFRAMES
+       ========================================================================= */
+    const cameraKeyframes = [
+      // 0.0 - Macro / Full Garment
+      { progress: 0.00, pos: { x: 0, y: 0, z: 6.5 }, target: { x: 0, y: 0, z: 0 } },
+      // 0.25 - Zoom 1: Collar / Seam (Tier 1)
+      { progress: 0.25, pos: { x: 0, y: 1.35, z: 1.8 }, target: { x: 0, y: 1.3, z: 0 } },
+      // 0.50 - Zoom 2: Fabric Weave & Knit (Tier 2/3)
+      { progress: 0.50, pos: { x: 0.45, y: 0.3, z: 0.65 }, target: { x: 0.4, y: 0.28, z: 0 } },
+      // 0.75 - Zoom 3: Microfiber / Raw Cotton (Tier 4)
+      { progress: 0.75, pos: { x: 0.42, y: 0.29, z: 0.25 }, target: { x: 0.415, y: 0.285, z: 0 } },
+      // 1.00 - Finale: Full Zoom Out + Garment moves slightly lower for DPP Header
+      { progress: 1.00, pos: { x: 0, y: -0.6, z: 7.2 }, target: { x: 0, y: 0.2, z: 0 } }
+    ];
+
+    let currentScroll = 0;
+    let targetScroll = 0;
+
+    window.addEventListener('scroll', () => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      targetScroll = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+    });
+
+    // Helper: Linear Interpolation between camera keyframes
+    function interpolateCamera(progress) {
+      let p1 = cameraKeyframes[0];
+      let p2 = cameraKeyframes[cameraKeyframes.length - 1];
+
+      for (let i = 0; i < cameraKeyframes.length - 1; i++) {
+        if (progress >= cameraKeyframes[i].progress && progress <= cameraKeyframes[i + 1].progress) {
+          p1 = cameraKeyframes[i];
+          p2 = cameraKeyframes[i + 1];
+          break;
+        }
+      }
+
+      const factor = (progress - p1.progress) / (p2.progress - p1.progress || 1);
+      
+      // Interpolate Position
+      camera.position.x = THREE.MathUtils.lerp(p1.pos.x, p2.pos.x, factor);
+      camera.position.y = THREE.MathUtils.lerp(p1.pos.y, p2.pos.y, factor);
+      camera.position.z = THREE.MathUtils.lerp(p1.pos.z, p2.pos.z, factor);
+
+      // Interpolate LookAt Target
+      const tx = THREE.MathUtils.lerp(p1.target.x, p2.target.x, factor);
+      const ty = THREE.MathUtils.lerp(p1.target.y, p2.target.y, factor);
+      const tz = THREE.MathUtils.lerp(p1.target.z, p2.target.z, factor);
+      camera.lookAt(tx, ty, tz);
+    }
+
+    /* =========================================================================
+       3. ANIME.JS UI CONTROLLER
+       ========================================================================= */
+    const cardStep1 = document.getElementById('card-step1');
+    const cardStep2 = document.getElementById('card-step2');
+    const cardStep3 = document.getElementById('card-step3');
+    const cardPassport = document.getElementById('card-passport');
+    const scrollHint = document.getElementById('scroll-hint');
+
+    function updateUI(progress) {
+      // Step 1 Card Visibility (Collar/Seam: 0.15 - 0.38)
+      if (progress >= 0.15 && progress <= 0.38) {
+        anime({ targets: cardStep1, opacity: 1, translateX: [ -30, 0 ], duration: 400, easing: 'easeOutQuad' });
+      } else {
+        anime({ targets: cardStep1, opacity: 0, translateX: -30, duration: 300, easing: 'easeInQuad' });
+      }
+
+      // Step 2 Card Visibility (Knit: 0.40 - 0.63)
+      if (progress >= 0.40 && progress <= 0.63) {
+        anime({ targets: cardStep2, opacity: 1, translateX: [ 30, 0 ], duration: 400, easing: 'easeOutQuad' });
+      } else {
+        anime({ targets: cardStep2, opacity: 0, translateX: 30, duration: 300, easing: 'easeInQuad' });
+      }
+
+      // Step 3 Card Visibility (Fiber: 0.65 - 0.85)
+      if (progress >= 0.65 && progress <= 0.85) {
+        anime({ targets: cardStep3, opacity: 1, translateX: [ -30, 0 ], duration: 400, easing: 'easeOutQuad' });
+      } else {
+        anime({ targets: cardStep3, opacity: 0, translateX: -30, duration: 300, easing: 'easeInQuad' });
+      }
+
+      // Final Passport Card Visibility (0.90 - 1.00)
+      if (progress >= 0.90) {
+        anime({ targets: cardPassport, opacity: 1, translateY: [20, 0], scale: 1, duration: 500, easing: 'easeOutBack' });
+      } else {
+        anime({ targets: cardPassport, opacity: 0, translateY: 20, scale: 0.95, duration: 300, easing: 'easeInQuad' });
+      }
+
+      // Scroll hint visibility
+      if (progress > 0.05) {
+        scrollHint.style.opacity = '0';
+      } else {
+        scrollHint.style.opacity = '1';
+      }
+    }
+
+    /* =========================================================================
+       4. ANIMATION LOOP
+       ========================================================================= */
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Smooth scroll lerping for camera
+      currentScroll = THREE.MathUtils.lerp(currentScroll, targetScroll, 0.075);
+      interpolateCamera(currentScroll);
+
+      // Gentle floating oscillation
+      garmentGroup.rotation.y = Math.sin(Date.now() * 0.001) * 0.08;
+
+      updateUI(currentScroll);
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Window Resize Handler
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
