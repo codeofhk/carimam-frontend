@@ -117,7 +117,7 @@
     });
     function handleLogout() {
         clearAuth();
-        goto('/login');
+        goto('/');
     }
 </script>
 <aside class="sidebar">
