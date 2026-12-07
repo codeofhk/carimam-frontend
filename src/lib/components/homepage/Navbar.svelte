@@ -2,7 +2,7 @@
     <div class="nav-left">
       <a href="/" class="brand-logo">
         <img
-          src="/images/logos/cariman.svg"
+          src="/images/logos/carimam.svg"
           class="logo-mark"
           alt="carimam"
         />
