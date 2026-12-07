@@ -138,7 +138,7 @@
         Book your personalized<br />
         demo today!
       </h2>
-      <a href="/demo" class="demo-button">
+      <a href="/contact-us" class="demo-button">
         Get a demo <span>→</span>
       </a>
     </div>
