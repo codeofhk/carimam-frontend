@@ -1,6 +1,6 @@
 import { browser } from "$app/environment";
 import Header from "./components/dashboard/Header.svelte";
-import { request } from "./client";
+import { request, BASE_URL } from "./client";
 import { dashboardApi } from "./api_dashboard";
 import { DPPApi } from "./api_dpp";
 import { suppliersApi } from "./api_suppliers";
@@ -12,7 +12,6 @@ import { rulesApi } from "./api_rules";
 import { qrHubApi } from "./api_qr_hub";
 
 
-export const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 // Helper to attach JWT token
 
