@@ -11,11 +11,11 @@
     } = $props();
 
     let form = $state({
-        year: year || 2025,
+        year: 2025,
         energy_type: "electricity",
         source: "grid",
-        from_date: `${year || 2025}-01-01`,
-        to_date: `${year || 2025}-01-31`,
+        from_date: "2025-01-01",
+        to_date: "2025-01-31",
         consumption: "",
         uom: "kWh",
         supplier_name: "",

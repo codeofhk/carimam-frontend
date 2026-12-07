@@ -4,9 +4,9 @@
         <img
           src="/images/logos/cariman.svg"
           class="logo-mark"
-          alt="Cariman"
+          alt="carimam"
         />
-        <span class="brand-name">Cariman</span>
+        <span class="brand-name">carimam</span>
       </a>
     </div>
 

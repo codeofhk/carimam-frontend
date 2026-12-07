@@ -4,6 +4,7 @@
   import WorkingHindsight from '$lib/components/homepage/WorkingHindsight.svelte';
   import HowDifferent from '$lib/components/homepage/HowDifferent.svelte';
   import Footer from '$lib/components/homepage/Footer.svelte';
+
 </script>
 
 <HeroSection />

@@ -1,7 +1,4 @@
-import { request } from "./client";
-import { BASE_URL } from "./api";
-
-const API_BASE = 'http://localhost:5000/api';
+import { request, BASE_URL } from "./client";
 
 export const DPPApi = {
 
@@ -31,8 +28,9 @@ export const DPPApi = {
         });
     },
 
-    getPassportQRUrl: (token) => {
-        return `${API_BASE}/dpp/public/${token}/qr`;
+    // In $lib/api.js (or .ts)
+    getPassportQRUrl(token) {
+        return `${BASE_URL}/dpp/public/${encodeURIComponent(token)}/qr`;
     },
 
     // Check publish status for a specific SKU / variant

@@ -6,6 +6,11 @@ import { DPPApi } from "./api_dpp";
 import { suppliersApi } from "./api_suppliers";
 import { productApi } from "./api_product";
 import { factoryApi } from "./api_factories";
+import { sourcesApi } from '$lib/api_sources.js';
+import { corporateApi } from "./api_corporate";
+import { rulesApi } from "./api_rules";
+import { qrHubApi } from "./api_qr_hub";
+
 
 export const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -38,5 +43,9 @@ export const api = {
     ...DPPApi,
     ...suppliersApi,
     ...productApi,
-    ...factoryApi
+    ...factoryApi,
+    ...sourcesApi,
+    ...corporateApi,
+    ...rulesApi,
+    ...qrHubApi
 };

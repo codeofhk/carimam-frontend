@@ -1,386 +1,762 @@
 <script>
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-    import { onMount } from 'svelte';
-    // State management for raw records and inline search queries
-    let inlineQuery = $state('');
-    let productsList = $state([]);
+	import { onMount } from 'svelte';
 
- onMount(async () => {
-        try {
-            const response = await api.getProductsTable();
+	const PALETTE = [
+		'#8C4A32', // Rust Terracotta
+		'#3B6E5C', // Deep Sage Green
+		'#5A7D8C', // Slate Blue
+		'#C88A36', // Warm Ochre
+		'#9E3B33', // Crimson Clay
+		'#7A756E', // Warm Stone
+		'#6B5B6E', // Muted Plum
+		'#5F6048'  // Olive Moss
+	];
 
-            productsList = response.products ?? [];
-        } catch (error) {
-            console.error('Failed to load products:', error);
-            productsList = [];
-        }
-    });
-    // Svelte 5 instant derived row filtering calculation
-    let filteredProducts = $derived(
-        productsList.filter(prod => 
-            prod.name.toLowerCase().includes(inlineQuery.toLowerCase()) ||
-            prod.category.toLowerCase().includes(inlineQuery.toLowerCase()) ||
-            prod.brand.toLowerCase().includes(inlineQuery.toLowerCase())
-        )
-    );
+	let productsList = $state([]);
+	let loading = $state(true);
+
+	// Filters & Sorting
+	let search = $state('');
+	let selectedCategory = $state('');
+	let selectedBrand = $state('');
+	let sortBy = $state('footprint_desc');
+
+	// Safely parse numeric values whether API returns numbers or formatted strings
+	function parseNum(val) {
+		if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+		if (!val) return 0;
+		const match = String(val).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
+		return match ? parseFloat(match[0]) : 0;
+	}
+
+	function parseSkus(val) {
+		if (!val) return { measured: 0, total: 0 };
+		const parts = String(val).split('/').map((n) => parseInt(n.trim(), 10) || 0);
+		return { measured: parts[0] || 0, total: parts[1] || parts[0] || 0 };
+	}
+
+	onMount(async () => {
+		try {
+			const response = await api.getProductsTable();
+			productsList = response.products ?? [];
+		} catch (error) {
+			console.error('Failed to load products:', error);
+			productsList = [];
+		} finally {
+			loading = false;
+		}
+	});
+
+	// Category color mapping
+	let categoryColorMap = $derived.by(() => {
+		const map = {};
+		const unique = [...new Set(productsList.map((p) => p.category).filter(Boolean))];
+		unique.forEach((cat, idx) => {
+			map[cat] = PALETTE[idx % PALETTE.length];
+		});
+		return map;
+	});
+
+	let uniqueBrands = $derived(
+		[...new Set(productsList.map((p) => p.brand).filter(Boolean))].sort()
+	);
+
+	// Derived KPI & Category Breakdown metrics
+	let summary = $derived.by(() => {
+		let totalFootprint = 0;
+		let totalUnits = 0;
+		let measuredSkus = 0;
+		let totalSkus = 0;
+		const byCategory = {};
+
+		for (const p of productsList) {
+			const fp = parseNum(p.totalFootprint);
+			const units = parseNum(p.units);
+			const sku = parseSkus(p.skus);
+
+			totalFootprint += fp;
+			totalUnits += units;
+			measuredSkus += sku.measured;
+			totalSkus += sku.total;
+
+			const cat = p.category || 'Uncategorized';
+			if (!byCategory[cat]) byCategory[cat] = { category: cat, footprint: 0, count: 0 };
+			byCategory[cat].footprint += fp;
+			byCategory[cat].count += 1;
+		}
+
+		const breakdown = Object.values(byCategory)
+			.sort((a, b) => b.footprint - a.footprint)
+			.map((item) => ({
+				...item,
+				footprint: Math.round(item.footprint * 10) / 10,
+				share_pct:
+					totalFootprint > 0
+						? Math.round((item.footprint / totalFootprint) * 1000) / 10
+						: 0,
+				color: categoryColorMap[item.category] || '#7A756E'
+			}));
+
+		return {
+			totalFootprint: Math.round(totalFootprint * 10) / 10,
+			totalUnits,
+			measuredSkus,
+			totalSkus,
+			productCount: productsList.length,
+			breakdown,
+			highestCategory: breakdown[0] || null
+		};
+	});
+
+	// Filtered & sorted rows
+	let filteredProducts = $derived.by(() => {
+		const q = search.trim().toLowerCase();
+
+		const list = productsList.filter((prod) => {
+			const matchesSearch =
+				!q ||
+				prod.name?.toLowerCase().includes(q) ||
+				prod.category?.toLowerCase().includes(q) ||
+				prod.brand?.toLowerCase().includes(q);
+			const matchesCategory = !selectedCategory || prod.category === selectedCategory;
+			const matchesBrand = !selectedBrand || prod.brand === selectedBrand;
+			return matchesSearch && matchesCategory && matchesBrand;
+		});
+
+		return [...list].sort((a, b) => {
+			if (sortBy === 'footprint_desc') return parseNum(b.totalFootprint) - parseNum(a.totalFootprint);
+			if (sortBy === 'avg_desc') return parseNum(b.avgFootprint) - parseNum(a.avgFootprint);
+			if (sortBy === 'units_desc') return parseNum(b.units) - parseNum(a.units);
+			return (a.name || '').localeCompare(b.name || '');
+		});
+	});
+
+	function toggleCategory(catName) {
+		selectedCategory = selectedCategory === catName ? '' : catName;
+	}
+
+	function exportCsv() {
+		const headers = [
+			'Name',
+			'Category',
+			'Measured SKUs',
+			'Brand',
+			'Units',
+			'Average Footprint',
+			'Total Footprint'
+		];
+		const rows = filteredProducts.map((p) => [
+			p.name,
+			p.category,
+			p.skus,
+			p.brand,
+			p.units,
+			p.avgFootprint,
+			p.totalFootprint
+		]);
+
+		const csv = [headers, ...rows]
+			.map((row) => row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+			.join('\n');
+
+		const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = 'carimam_products.csv';
+		a.click();
+		URL.revokeObjectURL(url);
+	}
 </script>
-<div class="product-page-container">
-    <!-- Top Action Row Layout Header -->
-    <div class="page-title-row">
-        <h1 class="main-title">Products</h1>
-    </div>
-    <!-- Toolbar Filters Matching Screenshot 2026-06-13 at 4.10.42 PM.jpg layout -->
-    <div class="toolbar-wrapper">
-        <div class="inline-search-container">
-            <svg class="search-lens-icon" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
-            </svg>
-            <input 
-                type="text" 
-                placeholder="Search products..." 
-                bind:value={inlineQuery} 
-                class="table-search-input"
-            />
-        </div>
-        <button class="toolbar-action-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-.293.707L12 11.414V15a1 1 0 01-.293.707l-2 2A1 1 0 018 17v-5.586L3.293 6.707A1 1 0 013 6V4z"/>
-            </svg>
-            <span>Filter</span>
-        </button>
-        <button class="toolbar-action-btn export-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-            </svg>
-            <span>Export</span>
-        </button>
-    </div>
-    <div class="table-card-bounds">
-        <table class="products-matrix">
-            <thead>
-                <tr>
-                    <th>Name</th>
-                    <th>Category</th>
-                    <th>Measured SKUs</th>
-                    <th>Brand</th>
-                    <th>Units</th>
-                    <th>Average Footprint</th>
-                    <th>Total Footprint</th>
-                </tr>
-            </thead>
-            <tbody>
-                {#each filteredProducts as product}
-                    <tr
-                        class="clickable-row"
-                        onclick={() => goto(`/product/${product.id}`)}
-                    >
-                    <td class="product-name-cell">{product.name}</td>
-                    <td>
-                        <span class="category-badge badge-{product.category.toLowerCase().replace(' ', '-')}">
-                            {product.category}
-                        </span>
-                    </td>
-                    <td class="monospace-cell">{product.skus}</td>
-                    <td class="brand-cell">{product.brand}</td>
-                    <td class="units-cell">{product.units}</td>
-                    <td class="footprint-cell">{product.avgFootprint}</td>
-                    <td class="total-footprint-cell">{product.totalFootprint}</td>
-                </tr>
-                {/each}
-                {#if filteredProducts.length === 0}
-                    <tr>
-                        <td colspan="7" class="empty-fallback-row">No verified products match your current filtering criteria.</td>
-                    </tr>
-                {/if}
-            </tbody>
-        </table>
-    </div>
+
+<div class="products-page">
+	<!-- Page Header -->
+	<div class="page-header">
+		<div>
+			<h1 class="page-title">Products</h1>
+			<p class="page-subtitle">
+				Manage product catalog, SKU-level carbon footprints, and EU ESPR Digital Product Passport readiness
+			</p>
+		</div>
+		<div class="header-actions">
+			<button class="btn btn-secondary" onclick={exportCsv} disabled={filteredProducts.length === 0}>
+				Export Products CSV
+			</button>
+			<button class="btn btn-primary" onclick={() => goto('/product/model')}>
+				Model Changes
+			</button>
+		</div>
+	</div>
+
+	<!-- 4 Top KPI Cards -->
+	<div class="kpi-grid">
+		<div class="kpi-card">
+			<div class="kpi-label">Catalog Product Footprint</div>
+			<div class="kpi-value">
+				{summary.totalFootprint.toLocaleString()} <span class="unit">tCO₂e</span>
+			</div>
+			<div class="kpi-meta">Across {summary.productCount} measured products</div>
+		</div>
+
+		<div class="kpi-card">
+			<div class="kpi-label">Measured SKUs</div>
+			<div class="kpi-value">
+				{summary.measuredSkus} <span class="unit">/ {summary.totalSkus}</span>
+			</div>
+			<div class="kpi-meta">
+				{summary.totalSkus ? Math.round((summary.measuredSkus / summary.totalSkus) * 100) : 0}% SKU coverage
+			</div>
+		</div>
+
+		<div class="kpi-card">
+			<div class="kpi-label">Total Units Produced</div>
+			<div class="kpi-value">{summary.totalUnits.toLocaleString()}</div>
+			<div class="kpi-meta">Active catalog production volume</div>
+		</div>
+
+		<div class="kpi-card">
+			<div class="kpi-label">Highest Impact Category</div>
+			<div class="kpi-value kpi-value-sm">
+				{summary.highestCategory?.category || '—'}
+				{#if summary.highestCategory}
+					<span class="unit">({summary.highestCategory.share_pct}%)</span>
+				{/if}
+			</div>
+			<div class="kpi-meta">
+				{#if summary.highestCategory}
+					{summary.highestCategory.footprint.toLocaleString()} tCO₂e across
+					{summary.highestCategory.count} {summary.highestCategory.count === 1 ? 'product' : 'products'}
+				{:else}
+					No product data loaded
+				{/if}
+			</div>
+		</div>
+	</div>
+
+	<!-- Category Impact Distribution Strip -->
+	{#if summary.breakdown.length > 0}
+		<div class="dist-card">
+			<div class="dist-head">
+				<strong>Category Impact Distribution</strong>
+				<span class="sub">Click any category pill to filter the product catalog</span>
+			</div>
+
+			<div class="stacked-bar">
+				{#each summary.breakdown as seg}
+					<div
+						class="stacked-seg"
+						style="width: {seg.share_pct}%; background: {seg.color};"
+						title="{seg.category}: {seg.share_pct}% ({seg.footprint} tCO₂e)"
+					></div>
+				{/each}
+			</div>
+
+			<div class="cat-pills">
+				{#each summary.breakdown as seg}
+					<button
+						class="cat-pill"
+						class:selected={selectedCategory === seg.category}
+						onclick={() => toggleCategory(seg.category)}
+					>
+						<span class="dot" style="background: {seg.color};"></span>
+						<span>{seg.category}</span>
+						<strong>{seg.share_pct}%</strong>
+					</button>
+				{/each}
+				{#if selectedCategory}
+					<button class="cat-pill clear-pill" onclick={() => toggleCategory(selectedCategory)}>
+						Clear ×
+					</button>
+				{/if}
+			</div>
+		</div>
+	{/if}
+
+	<!-- Filter & Search Toolbar -->
+	<div class="filter-bar">
+		<div class="search-wrap">
+			<svg class="search-icon" viewBox="0 0 20 20" fill="currentColor">
+				<path
+					fill-rule="evenodd"
+					d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z"
+					clip-rule="evenodd"
+				/>
+			</svg>
+			<input
+				class="input search-input"
+				type="text"
+				placeholder="Search product name, category, or brand..."
+				bind:value={search}
+			/>
+		</div>
+
+		<select class="select" bind:value={selectedCategory}>
+			<option value="">All Categories</option>
+			{#each summary.breakdown as seg}
+				<option value={seg.category}>{seg.category}</option>
+			{/each}
+		</select>
+
+		<select class="select" bind:value={selectedBrand}>
+			<option value="">All Brands</option>
+			{#each uniqueBrands as brand}
+				<option value={brand}>{brand}</option>
+			{/each}
+		</select>
+
+		<select class="select" bind:value={sortBy}>
+			<option value="footprint_desc">Sort: Highest Footprint</option>
+			<option value="avg_desc">Sort: Highest Avg Footprint</option>
+			<option value="units_desc">Sort: Highest Units</option>
+			<option value="name_asc">Sort: Name (A–Z)</option>
+		</select>
+	</div>
+
+	<!-- Products Data Table -->
+	<div class="table-card">
+		<div class="table-scroll">
+			<table class="data-table">
+				<thead>
+					<tr>
+						<th>Product Name</th>
+						<th>Category</th>
+						<th>Measured SKUs</th>
+						<th>Brand</th>
+						<th>Units</th>
+						<th>Average Footprint</th>
+						<th>Total Footprint</th>
+						<th>Actions</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#if loading}
+						<tr>
+							<td colspan="8" class="empty-row">Loading product catalog...</td>
+						</tr>
+					{:else if filteredProducts.length === 0}
+						<tr>
+							<td colspan="8" class="empty-row">
+								No verified products match your current filtering criteria.
+							</td>
+						</tr>
+					{:else}
+						{#each filteredProducts as product (product.id)}
+							<tr class="clickable" onclick={() => goto(`/product/${product.id}`)}>
+								<td>
+									<div class="name-line">
+										<span
+											class="dot"
+											style="background: {categoryColorMap[product.category] || '#7A756E'};"
+										></span>
+										<strong class="prod-name">{product.name}</strong>
+									</div>
+								</td>
+								<td>
+									<span class="pill pill-neutral">{product.category}</span>
+								</td>
+								<td class="mono">{product.skus}</td>
+								<td>{product.brand}</td>
+								<td class="mono">{product.units}</td>
+								<td class="mono">{product.avgFootprint}</td>
+								<td class="mono">
+									<strong class="fp-strong">{product.totalFootprint}</strong>
+								</td>
+								<td onclick={(e) => e.stopPropagation()}>
+									<button
+										class="btn btn-secondary btn-sm"
+										onclick={() => goto(`/product/${product.id}`)}
+									>
+										Inspect
+									</button>
+								</td>
+							</tr>
+						{/each}
+					{/if}
+				</tbody>
+			</table>
+		</div>
+	</div>
 </div>
+
 <style>
-    .product-page-container {
-        width: 100%;
-        min-height: 100%;
-        font-family:
-            system-ui,
-            -apple-system,
-            BlinkMacSystemFont,
-            "Segoe UI",
-            sans-serif;
-        color: #20201D;
-    }
-    .page-title-row {
-        margin-bottom: 2rem;
-    }
-    .main-title {
-        margin: 0;
-        color: #20201D;
-        font-size: 1.75rem;
-        line-height: 1.2;
-        font-weight: 700;
-        letter-spacing: -0.035em;
-    }
-    .toolbar-wrapper {
-        display: flex;
-        align-items: center;
-        gap: 0.625rem;
-        margin-bottom: 1.25rem;
-    }
-    .inline-search-container {
-        position: relative;
-        width: 260px;
-    }
-    .search-lens-icon {
-        position: absolute;
-        left: 0.85rem;
-        top: 50%;
-        width: 1rem;
-        height: 1rem;
-        transform: translateY(-50%);
-        color: #8A847A;
-        pointer-events: none;
-    }
-    .table-search-input {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 0.6rem 1rem 0.6rem 2.35rem;
-        border: 1px solid #D4CEC2;
-        border-radius: 0.375rem;
-        background: #FAF8F2;
-        color: #20201D;
-        font-family: inherit;
-        font-size: 0.85rem;
-        transition:
-            border-color 0.15s ease,
-            background 0.15s ease,
-            box-shadow 0.15s ease;
-    }
-    .table-search-input::placeholder {
-        color: #918B82;
-    }
-    .table-search-input:hover {
-        border-color: #BDB5A8;
-    }
-    .table-search-input:focus {
-        outline: none;
-        background: #FAF8F2;
-        border-color: #B65335;
-        box-shadow:
-            0 0 0 3px rgba(182, 83, 53, 0.08);
-    }
-    .toolbar-action-btn {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.6rem 0.9rem;
-        border: 1px solid #D4CEC2;
-        border-radius: 0.375rem;
-        background: #FAF8F2;
-        color: #68645C;
-        font-family: inherit;
-        font-size: 0.84rem;
-        font-weight: 550;
-        cursor: pointer;
-        transition:
-            background 0.15s ease,
-            border-color 0.15s ease,
-            color 0.15s ease;
-    }
-    .toolbar-action-btn svg {
-        width: 1rem;
-        height: 1rem;
-    }
-    .toolbar-action-btn:hover {
-        background: #E8E1D4;
-        border-color: #BDB5A8;
-        color: #20201D;
-    }
-    .toolbar-action-btn:focus-visible {
-        outline: 2px solid #B65335;
-        outline-offset: 2px;
-    }
-    .export-btn {
-        margin-left: auto;
-    }
-    .table-card-bounds {
-        overflow: hidden;
-        background: #FAF8F2;
-        border: 1px solid #D4CEC2;
-        border-radius: 0.5rem;
-        background-image:
-            radial-gradient(
-                rgba(32, 32, 29, 0.018) 0.5px,
-                transparent 0.5px
-            );
-        background-size: 5px 5px;
-    }
-    .products-matrix {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-        font-size: 0.9rem;
-    }
-    .products-matrix th {
-        padding: 0.8rem 1.25rem;
-        background: #E8E1D4;
-        border-bottom: 1px solid #D4CEC2;
-        color: #68645C;
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.055em;
-        white-space: nowrap;
-    }
-    .products-matrix td {
-        padding: 0.95rem 1.25rem;
-        border-bottom: 1px solid #E3DDD2;
-        color: #68645C;
-        vertical-align: middle;
-        background: transparent;
-    }
-    .products-matrix tr:last-child td {
-        border-bottom: none;
-    }
-    .product-name-cell {
-        color: #20201D !important;
-        font-weight: 650;
-        letter-spacing: -0.012em;
-    }
-    .monospace-cell {
-        font-family:
-            ui-monospace,
-            SFMono-Regular,
-            Menlo,
-            Monaco,
-            Consolas,
-            monospace;
-        color: #68645C;
-        font-size: 0.84rem;
-        font-variant-numeric: tabular-nums;
-    }
-    .brand-cell {
-        color: #4F4C46;
-    }
-    .units-cell {
-        color: #4F4C46;
-        font-variant-numeric: tabular-nums;
-    }
-    .footprint-cell {
-        color: #34332F;
-        font-variant-numeric: tabular-nums;
-    }
-    .total-footprint-cell {
-        color: #34332F;
-        font-size: 0.9rem;
-        font-weight: 550;
-        font-variant-numeric: tabular-nums;
-    }
-    .category-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 0.25rem 0.6rem;
-        border-radius: 0.25rem;
-        font-size: 0.72rem;
-        font-weight: 650;
-        line-height: 1;
-        white-space: nowrap;
-        border: 1px solid transparent;
-    }
-    .badge-t-shirts {
-        background: #EAD4CA;
-        color: #8F3F2B;
-        border-color: #DFC0B2;
-    }
-    .badge-jeans {
-        background: #DDD2DA;
-        color: #624A59;
-        border-color: #CCBDC7;
-    }
-    .badge-hoodies {
-        background: #E3D4D0;
-        color: #774B42;
-        border-color: #D5C0BA;
-    }
-    .badge-shorts {
-        background: #DED9D0;
-        color: #5F5A52;
-        border-color: #CEC8BD;
-    }
-    .badge-knitwear {
-        background: #E4D2D6;
-        color: #754A57;
-        border-color: #D4BEC4;
-    }
-    .badge-pants {
-        background: #E9DCC2;
-        color: #79571F;
-        border-color: #DCCBA6;
-    }
-    .badge-footwear {
-        background: #E8CECA;
-        color: #8B3D32;
-        border-color: #DDB8B2;
-    }
-    .badge-dresses {
-        background: #DCD9C9;
-        color: #5F6048;
-        border-color: #C9C5B0;
-    }
-    [class*="badge-"] {
-        transition:
-            filter 0.15s ease,
-            transform 0.15s ease;
-    }
-    .clickable-row:hover [class*="badge-"] {
-        filter: saturate(1.08);
-    }
-    .clickable-row {
-        cursor: pointer;
-        transition:
-            background-color 0.15s ease;
-    }
-    .clickable-row:hover {
-        background: #EDE7DC;
-    }
-    .clickable-row:hover td {
-        background: transparent;
-    }
-    .clickable-row:hover .product-name-cell {
-        color: #8F3F2B !important;
-    }
-    .empty-fallback-row {
-        padding: 3rem !important;
-        color: #918B82 !important;
-        text-align: center;
-        font-size: 0.85rem;
-    }
-    .inline-row-link {
-        display: block;
-        width: 100%;
-        height: 100%;
-        color: #20201D;
-        text-decoration: none;
-    }
-    .clickable-row:hover .inline-row-link {
-        color: #B65335;
-    }
-    @media (max-width: 1100px) {
-        .products-matrix {
-            min-width: 900px;
-        }
-        .table-card-bounds {
-            overflow-x: auto;
-        }
-    }
-    @media (max-width: 700px) {
-        .toolbar-wrapper {
-            flex-wrap: wrap;
-        }
-        .inline-search-container {
-            width: 100%;
-        }
-        .export-btn {
-            margin-left: 0;
-        }
-    }
+	.products-page {
+		width: 100%;
+		color: #1F1D1A;
+		font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+	}
+
+	/* Header */
+	.page-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 16px;
+		margin-bottom: 20px;
+	}
+
+	.page-title {
+		margin: 0;
+		font-size: 24px;
+		font-weight: 700;
+		letter-spacing: -0.025em;
+		color: #1F1D1A;
+	}
+
+	.page-subtitle {
+		margin: 4px 0 0;
+		font-size: 13px;
+		color: #6E6A63;
+	}
+
+	.header-actions {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		flex-shrink: 0;
+	}
+
+	/* Buttons */
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		padding: 8px 14px;
+		border-radius: 6px;
+		font-family: inherit;
+		font-size: 13px;
+		font-weight: 600;
+		cursor: pointer;
+		transition: background 0.15s ease, border-color 0.15s ease;
+	}
+
+	.btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.btn-primary {
+		background: #A64B2A;
+		color: #FFFFFF;
+		border: 1px solid #A64B2A;
+	}
+
+	.btn-primary:hover:not(:disabled) {
+		background: #8C3D20;
+		border-color: #8C3D20;
+	}
+
+	.btn-secondary {
+		background: #F5F3EE;
+		color: #1F1D1A;
+		border: 1px solid #D8D3C8;
+	}
+
+	.btn-secondary:hover:not(:disabled) {
+		background: #E8E3D9;
+	}
+
+	.btn-sm {
+		padding: 5px 10px;
+		font-size: 12px;
+	}
+
+	/* 4 KPI Cards */
+	.kpi-grid {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 14px;
+		margin-bottom: 18px;
+	}
+
+	.kpi-card {
+		background: #FFFFFF;
+		border: 1px solid #E6E2DA;
+		border-radius: 12px;
+		padding: 16px 18px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.kpi-label {
+		font-size: 11px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: #6E6A63;
+	}
+
+	.kpi-value {
+		font-size: 24px;
+		font-weight: 700;
+		color: #1F1D1A;
+		font-variant-numeric: tabular-nums;
+		line-height: 1.2;
+	}
+
+	.kpi-value-sm {
+		font-size: 20px;
+	}
+
+	.unit {
+		font-size: 13px;
+		font-weight: 500;
+		color: #6E6A63;
+	}
+
+	.kpi-meta {
+		font-size: 12px;
+		color: #6E6A63;
+	}
+
+	/* Category Distribution Card */
+	.dist-card {
+		background: #FFFFFF;
+		border: 1px solid #E6E2DA;
+		border-radius: 12px;
+		padding: 18px 20px;
+		margin-bottom: 18px;
+	}
+
+	.dist-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		margin-bottom: 12px;
+		font-size: 13.5px;
+		color: #1F1D1A;
+	}
+
+	.sub {
+		font-size: 12px;
+		color: #6E6A63;
+	}
+
+	.stacked-bar {
+		display: flex;
+		height: 12px;
+		border-radius: 999px;
+		overflow: hidden;
+		background: #F5F3EE;
+		margin-bottom: 14px;
+	}
+
+	.stacked-seg {
+		height: 100%;
+		transition: opacity 0.15s ease;
+	}
+
+	.cat-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.cat-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 5px 10px;
+		border-radius: 999px;
+		border: 1px solid #D8D3C8;
+		background: #F5F3EE;
+		font-family: inherit;
+		font-size: 12px;
+		color: #1F1D1A;
+		cursor: pointer;
+		transition: background 0.15s ease, border-color 0.15s ease;
+	}
+
+	.cat-pill:hover {
+		background: #E8E3D9;
+	}
+
+	.cat-pill.selected {
+		background: #E8E3D9;
+		border-color: #A64B2A;
+	}
+
+	.clear-pill {
+		background: #FFFFFF;
+		color: #A64B2A;
+		font-weight: 600;
+	}
+
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		display: inline-block;
+		flex-shrink: 0;
+	}
+
+	/* Filter Toolbar */
+	.filter-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+		margin-bottom: 16px;
+	}
+
+	.search-wrap {
+		position: relative;
+		flex: 1;
+		min-width: 240px;
+	}
+
+	.search-icon {
+		position: absolute;
+		left: 11px;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 15px;
+		height: 15px;
+		color: #6E6A63;
+		pointer-events: none;
+	}
+
+	.input,
+	.select {
+		height: 36px;
+		padding: 0 12px;
+		border: 1px solid #D8D3C8;
+		border-radius: 6px;
+		background: #FFFFFF;
+		color: #1F1D1A;
+		font-family: inherit;
+		font-size: 13px;
+		box-sizing: border-box;
+	}
+
+	.search-input {
+		width: 100%;
+		padding-left: 34px;
+	}
+
+	.input:focus,
+	.select:focus {
+		outline: none;
+		border-color: #A64B2A;
+	}
+
+	/* Table */
+	.table-card {
+		background: #FFFFFF;
+		border: 1px solid #E6E2DA;
+		border-radius: 12px;
+		overflow: hidden;
+	}
+
+	.table-scroll {
+		overflow-x: auto;
+	}
+
+	.data-table {
+		width: 100%;
+		border-collapse: collapse;
+		text-align: left;
+		font-size: 13px;
+	}
+
+	.data-table th {
+		background: #F5F3EE;
+		padding: 10px 14px;
+		font-size: 11px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: #6E6A63;
+		border-bottom: 1px solid #E6E2DA;
+		white-space: nowrap;
+	}
+
+	.data-table td {
+		padding: 12px 14px;
+		border-bottom: 1px solid #E6E2DA;
+		color: #1F1D1A;
+		vertical-align: middle;
+	}
+
+	.data-table tbody tr:last-child td {
+		border-bottom: none;
+	}
+
+	.clickable {
+		cursor: pointer;
+		transition: background 0.15s ease;
+	}
+
+	.clickable:hover {
+		background: #FAF9F6;
+	}
+
+	.clickable:hover .prod-name {
+		color: #A64B2A;
+	}
+
+	.name-line {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.prod-name {
+		font-weight: 600;
+		color: #1F1D1A;
+		transition: color 0.15s ease;
+	}
+
+	.mono {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 12.5px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.fp-strong {
+		font-weight: 600;
+		color: #1F1D1A;
+	}
+
+	.pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 2px 8px;
+		border-radius: 999px;
+		font-size: 11px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.pill-neutral {
+		background: #F5F3EE;
+		color: #6E6A63;
+		border: 1px solid #E6E2DA;
+	}
+
+	.empty-row {
+		text-align: center;
+		padding: 36px 16px !important;
+		color: #6E6A63 !important;
+		font-size: 13px;
+	}
+
+	@media (max-width: 1100px) {
+		.kpi-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 700px) {
+		.page-header {
+			flex-direction: column;
+		}
+		.kpi-grid {
+			grid-template-columns: 1fr;
+		}
+	}
 </style>

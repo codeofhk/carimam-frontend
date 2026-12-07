@@ -1,0 +1,1518 @@
+================================================================================
+FILE: src/routes/(authenticated)/product/+page.svelte
+================================================================================
+
+<script>
+	import { goto } from '$app/navigation';
+	import { api } from '$lib/api';
+    import { onMount } from 'svelte';
+    // State management for raw records and inline search queries
+    let inlineQuery = $state('');
+    let productsList = $state([]);
+
+ onMount(async () => {
+        try {
+            const response = await api.getProductsTable();
+
+            productsList = response.products ?? [];
+        } catch (error) {
+            console.error('Failed to load products:', error);
+            productsList = [];
+        }
+    });
+    // Svelte 5 instant derived row filtering calculation
+    let filteredProducts = $derived(
+        productsList.filter(prod => 
+            prod.name.toLowerCase().includes(inlineQuery.toLowerCase()) ||
+            prod.category.toLowerCase().includes(inlineQuery.toLowerCase()) ||
+            prod.brand.toLowerCase().includes(inlineQuery.toLowerCase())
+        )
+    );
+</script>
+<div class="product-page-container">
+    <!-- Top Action Row Layout Header -->
+    <div class="page-title-row">
+        <h1 class="main-title">Products</h1>
+    </div>
+    <!-- Toolbar Filters Matching Screenshot 2026-06-13 at 4.10.42 PM.jpg layout -->
+    <div class="toolbar-wrapper">
+        <div class="inline-search-container">
+            <svg class="search-lens-icon" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
+            </svg>
+            <input 
+                type="text" 
+                placeholder="Search products..." 
+                bind:value={inlineQuery} 
+                class="table-search-input"
+            />
+        </div>
+        <button class="toolbar-action-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-.293.707L12 11.414V15a1 1 0 01-.293.707l-2 2A1 1 0 018 17v-5.586L3.293 6.707A1 1 0 013 6V4z"/>
+            </svg>
+            <span>Filter</span>
+        </button>
+        <button class="toolbar-action-btn export-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            <span>Export</span>
+        </button>
+    </div>
+    <div class="table-card-bounds">
+        <table class="products-matrix">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Measured SKUs</th>
+                    <th>Brand</th>
+                    <th>Units</th>
+                    <th>Average Footprint</th>
+                    <th>Total Footprint</th>
+                </tr>
+            </thead>
+            <tbody>
+                {#each filteredProducts as product}
+                    <tr
+                        class="clickable-row"
+                        onclick={() => goto(`/product/${product.id}`)}
+                    >
+                    <td class="product-name-cell">{product.name}</td>
+                    <td>
+                        <span class="category-badge badge-{product.category.toLowerCase().replace(' ', '-')}">
+                            {product.category}
+                        </span>
+                    </td>
+                    <td class="monospace-cell">{product.skus}</td>
+                    <td class="brand-cell">{product.brand}</td>
+                    <td class="units-cell">{product.units}</td>
+                    <td class="footprint-cell">{product.avgFootprint}</td>
+                    <td class="total-footprint-cell">{product.totalFootprint}</td>
+                </tr>
+                {/each}
+                {#if filteredProducts.length === 0}
+                    <tr>
+                        <td colspan="7" class="empty-fallback-row">No verified products match your current filtering criteria.</td>
+                    </tr>
+                {/if}
+            </tbody>
+        </table>
+    </div>
+</div>
+<style>
+    .product-page-container {
+        width: 100%;
+        min-height: 100%;
+        font-family:
+            system-ui,
+            -apple-system,
+            BlinkMacSystemFont,
+            "Segoe UI",
+            sans-serif;
+        color: #20201D;
+    }
+    .page-title-row {
+        margin-bottom: 2rem;
+    }
+    .main-title {
+        margin: 0;
+        color: #20201D;
+        font-size: 1.75rem;
+        line-height: 1.2;
+        font-weight: 700;
+        letter-spacing: -0.035em;
+    }
+    .toolbar-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        margin-bottom: 1.25rem;
+    }
+    .inline-search-container {
+        position: relative;
+        width: 260px;
+    }
+    .search-lens-icon {
+        position: absolute;
+        left: 0.85rem;
+        top: 50%;
+        width: 1rem;
+        height: 1rem;
+        transform: translateY(-50%);
+        color: #8A847A;
+        pointer-events: none;
+    }
+    .table-search-input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.6rem 1rem 0.6rem 2.35rem;
+        border: 1px solid #D4CEC2;
+        border-radius: 0.375rem;
+        background: #FAF8F2;
+        color: #20201D;
+        font-family: inherit;
+        font-size: 0.85rem;
+        transition:
+            border-color 0.15s ease,
+            background 0.15s ease,
+            box-shadow 0.15s ease;
+    }
+    .table-search-input::placeholder {
+        color: #918B82;
+    }
+    .table-search-input:hover {
+        border-color: #BDB5A8;
+    }
+    .table-search-input:focus {
+        outline: none;
+        background: #FAF8F2;
+        border-color: #B65335;
+        box-shadow:
+            0 0 0 3px rgba(182, 83, 53, 0.08);
+    }
+    .toolbar-action-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.6rem 0.9rem;
+        border: 1px solid #D4CEC2;
+        border-radius: 0.375rem;
+        background: #FAF8F2;
+        color: #68645C;
+        font-family: inherit;
+        font-size: 0.84rem;
+        font-weight: 550;
+        cursor: pointer;
+        transition:
+            background 0.15s ease,
+            border-color 0.15s ease,
+            color 0.15s ease;
+    }
+    .toolbar-action-btn svg {
+        width: 1rem;
+        height: 1rem;
+    }
+    .toolbar-action-btn:hover {
+        background: #E8E1D4;
+        border-color: #BDB5A8;
+        color: #20201D;
+    }
+    .toolbar-action-btn:focus-visible {
+        outline: 2px solid #B65335;
+        outline-offset: 2px;
+    }
+    .export-btn {
+        margin-left: auto;
+    }
+    .table-card-bounds {
+        overflow: hidden;
+        background: #FAF8F2;
+        border: 1px solid #D4CEC2;
+        border-radius: 0.5rem;
+        background-image:
+            radial-gradient(
+                rgba(32, 32, 29, 0.018) 0.5px,
+                transparent 0.5px
+            );
+        background-size: 5px 5px;
+    }
+    .products-matrix {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 0.9rem;
+    }
+    .products-matrix th {
+        padding: 0.8rem 1.25rem;
+        background: #E8E1D4;
+        border-bottom: 1px solid #D4CEC2;
+        color: #68645C;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.055em;
+        white-space: nowrap;
+    }
+    .products-matrix td {
+        padding: 0.95rem 1.25rem;
+        border-bottom: 1px solid #E3DDD2;
+        color: #68645C;
+        vertical-align: middle;
+        background: transparent;
+    }
+    .products-matrix tr:last-child td {
+        border-bottom: none;
+    }
+    .product-name-cell {
+        color: #20201D !important;
+        font-weight: 650;
+        letter-spacing: -0.012em;
+    }
+    .monospace-cell {
+        font-family:
+            ui-monospace,
+            SFMono-Regular,
+            Menlo,
+            Monaco,
+            Consolas,
+            monospace;
+        color: #68645C;
+        font-size: 0.84rem;
+        font-variant-numeric: tabular-nums;
+    }
+    .brand-cell {
+        color: #4F4C46;
+    }
+    .units-cell {
+        color: #4F4C46;
+        font-variant-numeric: tabular-nums;
+    }
+    .footprint-cell {
+        color: #34332F;
+        font-variant-numeric: tabular-nums;
+    }
+    .total-footprint-cell {
+        color: #34332F;
+        font-size: 0.9rem;
+        font-weight: 550;
+        font-variant-numeric: tabular-nums;
+    }
+    .category-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.25rem 0.6rem;
+        border-radius: 0.25rem;
+        font-size: 0.72rem;
+        font-weight: 650;
+        line-height: 1;
+        white-space: nowrap;
+        border: 1px solid transparent;
+    }
+    .badge-t-shirts {
+        background: #EAD4CA;
+        color: #8F3F2B;
+        border-color: #DFC0B2;
+    }
+    .badge-jeans {
+        background: #DDD2DA;
+        color: #624A59;
+        border-color: #CCBDC7;
+    }
+    .badge-hoodies {
+        background: #E3D4D0;
+        color: #774B42;
+        border-color: #D5C0BA;
+    }
+    .badge-shorts {
+        background: #DED9D0;
+        color: #5F5A52;
+        border-color: #CEC8BD;
+    }
+    .badge-knitwear {
+        background: #E4D2D6;
+        color: #754A57;
+        border-color: #D4BEC4;
+    }
+    .badge-pants {
+        background: #E9DCC2;
+        color: #79571F;
+        border-color: #DCCBA6;
+    }
+    .badge-footwear {
+        background: #E8CECA;
+        color: #8B3D32;
+        border-color: #DDB8B2;
+    }
+    .badge-dresses {
+        background: #DCD9C9;
+        color: #5F6048;
+        border-color: #C9C5B0;
+    }
+    [class*="badge-"] {
+        transition:
+            filter 0.15s ease,
+            transform 0.15s ease;
+    }
+    .clickable-row:hover [class*="badge-"] {
+        filter: saturate(1.08);
+    }
+    .clickable-row {
+        cursor: pointer;
+        transition:
+            background-color 0.15s ease;
+    }
+    .clickable-row:hover {
+        background: #EDE7DC;
+    }
+    .clickable-row:hover td {
+        background: transparent;
+    }
+    .clickable-row:hover .product-name-cell {
+        color: #8F3F2B !important;
+    }
+    .empty-fallback-row {
+        padding: 3rem !important;
+        color: #918B82 !important;
+        text-align: center;
+        font-size: 0.85rem;
+    }
+    .inline-row-link {
+        display: block;
+        width: 100%;
+        height: 100%;
+        color: #20201D;
+        text-decoration: none;
+    }
+    .clickable-row:hover .inline-row-link {
+        color: #B65335;
+    }
+    @media (max-width: 1100px) {
+        .products-matrix {
+            min-width: 900px;
+        }
+        .table-card-bounds {
+            overflow-x: auto;
+        }
+    }
+    @media (max-width: 700px) {
+        .toolbar-wrapper {
+            flex-wrap: wrap;
+        }
+        .inline-search-container {
+            width: 100%;
+        }
+        .export-btn {
+            margin-left: 0;
+        }
+    }
+</style>
+
+================================================================================
+FILE: src/lib/api.js
+================================================================================
+
+import { browser } from "$app/environment";
+import Header from "./components/dashboard/Header.svelte";
+import { request } from "./client";
+import { dashboardApi } from "./api_dashboard";
+import { DPPApi } from "./api_dpp";
+import { suppliersApi } from "./api_suppliers";
+import { productApi } from "./api_product";
+import { factoryApi } from "./api_factories";
+import { sourcesApi } from '$lib/api_sources.js';
+import { corporateApi } from "./api_corporate";
+
+
+export const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+// Helper to attach JWT token
+
+export const api = {
+    login: (email, password) =>
+        request('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email, password }),
+        }),
+    forgotPassword: (email) =>
+        request('/auth/forgot-password', {
+            method: 'POST',
+            body: JSON.stringify({ email }),
+        }),
+    // SSO URLs – will redirect the browser
+    googleLoginUrl: `${BASE_URL}/auth/sso/google`,
+    microsoftLoginUrl: `${BASE_URL}/auth/sso/microsoft`,
+
+    getProfile: (access_token) => 
+        request("/auth/profile", { 
+            method: 'GET',
+            headers: {
+                'Authorization': `Bearer ${access_token}`
+            }
+        }),
+        
+    ...dashboardApi,
+    ...DPPApi,
+    ...suppliersApi,
+    ...productApi,
+    ...factoryApi,
+    ...sourcesApi,
+    ...corporateApi
+};
+
+================================================================================
+FILE: src/lib/components/dashboard/Header.svelte
+================================================================================
+
+<script>
+    import { onMount } from 'svelte';
+    import { goto } from '$app/navigation';
+    import { clearAuth, user } from '$lib/stores/auth.js';
+    import { api } from '$lib/api.js';
+    import { clickOutside } from '$lib/actions/clickOutside';
+
+    let searchQuery = $state('');
+    let showNotifications = $state(false);
+    let showProfileMenu = $state(false);
+    let notifications = $state([]);
+    let unreadCount = $state(1); // Set to 1 to match your current badge screenshot
+
+    onMount(async () => {
+        try {
+            const userData = await api.getProfile(localStorage.getItem('access_token'));
+            user.set(userData);
+        } catch (err) {
+            console.error('Failed to load profile');
+        }
+    });
+
+    function handleSearch(e) {
+        if (e.key === 'Enter') {
+            console.log('Querying:', searchQuery);
+        }
+    }
+
+    function handleLogout() {
+        clearAuth();
+        goto('/login');
+    }
+</script>
+
+<header class="dashboard-header">
+    <div class="header-left">
+        <div class="search-bar">
+            <svg class="search-icon" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
+            </svg>
+            <input
+                type="text"
+                placeholder="Search product, batches, SKUs, or materials..."
+                bind:value={searchQuery}
+                onkeypress={handleSearch}
+            />
+        </div>
+    </div>
+    
+    <div class="header-right">
+        <div class="notification-wrapper" use:clickOutside onoutclick={() => showNotifications = false}>
+            <button class="icon-btn" onclick={() => showNotifications = !showNotifications}>
+                <svg viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z"/>
+                </svg>
+                {#if unreadCount > 0}
+                    <span class="badge">{unreadCount}</span>
+                {/if}
+            </button>
+        </div>
+
+        <div class="profile-wrapper" use:clickOutside onoutclick={() => showProfileMenu = false}>
+            <button class="profile-btn" onclick={() => showProfileMenu = !showProfileMenu}>
+                <div class="avatar">
+                    {#if $user?.first_name}
+                        {$user.first_name[0]}
+                    {:else}
+                        M
+                    {/if}
+                </div>
+                <span class="profile-name">{$user?.first_name || 'MADHUSUDHANAN K'}</span>
+                <svg viewBox="0 0 20 20" fill="currentColor" class="chevron">
+                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                </svg>
+            </button>
+
+            {#if showProfileMenu}
+                <div class="dropdown profile-dropdown">
+                    <button onclick={handleLogout}>Sign Out</button>
+                </div>
+            {/if}
+        </div>
+    </div>
+</header>
+
+<style>
+    .dashboard-header {
+        background: #ffffff;
+        padding: 0 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center; /* Aligns search bar and user section completely on one horizontal line */
+        border-bottom: 1px solid #e2e8f0;
+        z-index: 10;
+        position: fixed;
+        top: 0;
+        right: 0;
+        left: 16rem; /* Keeps layout separated from the 16rem wide sidebar */
+        height: 4.5rem; /* Enhanced to accommodate larger inputs and clear visual pacing */
+        box-sizing: border-box;
+    }
+    .header-left {
+        flex: 1;
+        max-width: 520px;
+        display: flex;
+        align-items: center;
+    }
+    .search-bar {
+        position: relative;
+        width: 100%;
+    }
+    .search-icon {
+        position: absolute;
+        left: 1rem;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 1.25rem;
+        height: 1.25rem;
+        color: #94a3b8;
+    }
+    .search-bar input {
+        width: 100%;
+        padding: 0.75rem 1rem 0.75rem 2.75rem; /* Generous padding for a modern look */
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem; /* Smooth rounded corners for input elements */
+        font-size: 0.95rem; /* Increased base font sizing */
+        background: #f8fafc;
+        color: #1e293b;
+        transition: all 0.2s ease;
+    }
+    .search-bar input:focus {
+        outline: none;
+        border-color: #059669;
+        background: #ffffff;
+        box-shadow: 0 0 0 4px rgba(5, 149, 105, 0.08);
+    }
+    .header-right {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        height: 100%;
+    }
+    .icon-btn {
+        position: relative;
+        background: none;
+        border: none;
+        cursor: pointer;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 0.75rem; /* Rounded notification buttons */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #64748b;
+        transition: background 0.2s;
+    }
+    .icon-btn:hover {
+        background: #f1f5f9;
+    }
+    .icon-btn svg {
+        width: 1.5rem;
+        height: 1.5rem;
+    }
+    .badge {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 0.125rem 0.35rem;
+        border-radius: 9999px;
+        min-width: 1.1rem;
+        border: 2px solid #ffffff;
+    }
+    .profile-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        background: none;
+        border: none;
+        cursor: pointer;
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.75rem; /* Matching structural container radius */
+        transition: background 0.2s;
+    }
+    .profile-btn:hover {
+        background: #f1f5f9;
+    }
+    .avatar {
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 50%;
+        background: #059669;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 0.95rem;
+    }
+    .profile-name {
+        font-size: 0.95rem; /* Scaled up profile reference font size */
+        font-weight: 500;
+        color: #334155;
+    }
+    .chevron {
+        width: 1.1rem;
+        height: 1.1rem;
+        color: #94a3b8;
+    }
+    .profile-wrapper {
+        position: relative;
+    }
+    .dropdown {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 0.5rem);
+        background: #ffffff;
+        border-radius: 0.75rem;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        border: 1px solid #e2e8f0;
+        min-width: 160px;
+        z-index: 50;
+    }
+    .dropdown button {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        text-align: left;
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 0.9rem;
+        color: #334155;
+    }
+    .dropdown button:hover {
+        background: #f1f5f9;
+        border-radius: 0.75rem;
+    }
+</style>
+
+================================================================================
+FILE: src/lib/stores/auth.js
+================================================================================
+
+import { writable } from 'svelte/store';
+import {browser} from '$app/environment';
+
+export const user = writable(null);
+export const isAuthenticated = writable(browser ? !!localStorage.getItem('access_token'): false);
+
+export function setAuth(token, refreshToken) {
+    if (!browser) return;
+
+    localStorage.setItem('access_token', token);
+    if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
+    // console.log(token);
+    isAuthenticated.set(true);
+}
+
+export function clearAuth() {
+    if (!browser) return;
+
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    user.set(null);
+    isAuthenticated.set(false);
+}
+
+================================================================================
+FILE: src/lib/actions/clickOutside.js
+================================================================================
+
+export function clickOutside(node) {
+    const handleClick = (event) => {
+        if (!node.contains(event.target)) {
+            node.dispatchEvent(new CustomEvent('outclick'));
+        }
+    };
+
+    document.addEventListener('click', handleClick, true);
+
+    return {
+        destroy() {
+            document.removeEventListener('click', handleClick, true);
+        }
+    };
+}
+
+================================================================================
+FILE: src/lib/client.js
+================================================================================
+
+import { browser } from "$app/environment";
+export const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+// Helper to attach JWT token
+export async function request(path, options = {}) {
+    const token =  browser ? localStorage.getItem('access_token') : null ;
+    const headers = {
+        'Content-Type': 'application/json',
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...options.headers,
+    };
+    const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+
+    // handle http error
+    if(!res.ok){
+        const errorData = await res.json().catch(() => ({message: "Unknown server error"}));
+        throw errorData;
+    }
+    
+    const contentType = res.headers.get('content-type') || '';
+
+    if (contentType.includes('application/json')){
+        return await res.json();
+    }else{
+        return await res.text();
+    }
+}
+
+export function encodeQuery(params = {}) {
+    const query = new URLSearchParams();
+
+    Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+            query.set(key, value);
+        }
+    });
+
+    const result = query.toString();
+
+    return result ? `?${result}` : '';
+}
+
+================================================================================
+FILE: src/lib/api_dashboard.js
+================================================================================
+
+import { request } from './client';
+
+export const dashboardApi = {
+    getNotifications: (access_token) => {
+        return request('/dashboard/notifications', {
+            method: 'GET',
+            headers: access_token ? { Authorization: `Bearer ${access_token}` } : {}
+        });
+    },
+
+    markAllNotificationsAsRead: (access_token) => {
+        return request('/dashboard/notifications/mark-read', {
+            method: 'POST',
+            headers: access_token ? { Authorization: `Bearer ${access_token}` } : {}
+        });
+    },
+
+    getHomeData: () => {
+        return request('/dashboard/home', {
+            method: 'GET'
+        });
+    },
+
+    getChangelog: () => {
+        return request('/dashboard/changelog', {
+            method: 'GET'
+        });
+    },
+
+    queryCopilot: (prompt) => {
+        return request('/dashboard/copilot/query', {
+            method: 'POST',
+            body: JSON.stringify({ prompt })
+        });
+    }
+};
+
+================================================================================
+FILE: src/lib/api_dpp.js
+================================================================================
+
+import { request } from "./client";
+import { BASE_URL } from "./api";
+
+const API_BASE = 'http://localhost:5000/api';
+
+export const DPPApi = {
+
+    getPassports: () => {
+        return request("/dpp", {
+            method: "GET"
+        });
+    },
+
+    createPassport: (dppdata) => {
+        return request("/dpp", {
+            method: "POST",
+            body: JSON.stringify(dppdata)
+        });
+    },
+
+    updatePassport: (updatedData) => {
+        return request("/dpp", {
+            method: "PUT",
+            body: JSON.stringify(updatedData)
+        });
+    },
+
+    getPublicPassport: (token) => {
+        return request(`/dpp/public/${token}`, {
+            method: "GET"
+        });
+    },
+
+    getPassportQRUrl: (token) => {
+        return `${API_BASE}/dpp/public/${token}/qr`;
+    },
+
+    // Check publish status for a specific SKU / variant
+    getShareStatus: (productId, variantId) => {
+        return request(
+            `/dpp/product/${productId}/share?variantId=${variantId}`,
+            {
+                method: "GET"
+            }
+        );
+    },
+
+    publishProduct: (productId, variantId) => {
+        return request(
+            `/dpp/product/${productId}/share?variantId=${variantId}`,
+            {
+                method: "POST"
+            }
+        );
+    },
+
+    unpublishProduct: (productId, variantId) => {
+        return request(
+            `/dpp/product/${productId}/share?variantId=${variantId}`,
+            {
+                method: "PATCH"
+            }
+        );
+    },
+
+    setPublicVisibility: (productId, variantId, isPublished) => {
+        if (isPublished) {
+            return DPPApi.publishProduct(productId, variantId);
+        }
+
+        return DPPApi.unpublishProduct(productId, variantId);
+    }
+};
+
+================================================================================
+FILE: src/lib/api_suppliers.js
+================================================================================
+
+import { request } from "./client";
+
+export const suppliersApi = {
+
+    getSuppliers: () => 
+    { return request("/suppliers", { method: 'GET' })} ,
+
+    createSupplier: (supplierData) => 
+        {return request("/suppliers", {
+            method: 'POST',
+            body: JSON.stringify(supplierData)
+        })},
+
+    getSupplierProducts: (supplierId) => 
+    { return request(`/suppliers/${supplierId}/products`, { method: 'GET' }) }
+}
+
+================================================================================
+FILE: src/lib/api_product.js
+================================================================================
+
+import { request } from "./client";
+
+export const productApi = {
+    getProductsTable: () => {
+        return request('/product/',{
+            method: 'GET'
+        });
+    },
+
+    getProductsDetails: (productID, framework, sku) => {
+        const params = new URLSearchParams();
+
+        if (framework) {
+            params.set('framework', framework);
+        }
+
+        if (sku && sku !== 'all') {
+            params.set('sku', sku);
+        }
+        return request(`/product/${productID}?${params.toString()}`, {
+            method: 'GET'
+        });
+    }
+};
+
+================================================================================
+FILE: src/lib/api_factories.js
+================================================================================
+
+import { request, encodeQuery } from "./client";
+
+export const factoryApi = {
+    // -------------------------------------------------------------------------
+    // Factories
+    // -------------------------------------------------------------------------
+
+    getFactories(params = {}) {
+        return request(
+            `/factories${encodeQuery(params)}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    getFactory(factoryId) {
+        return request(
+            `/factories/${factoryId}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    getFactoryOverview(factoryId, year) {
+        return request(
+            `/factories/${factoryId}/overview${encodeQuery({
+                year,
+            })}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    createFactory(payload) {
+        return request(
+            "/factories",
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    updateFactory(factoryId, payload) {
+        return request(
+            `/factories/${factoryId}`,
+            {
+                method: "PATCH",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    archiveFactory(factoryId) {
+        return request(
+            `/factories/${factoryId}`,
+            {
+                method: "DELETE",
+            }
+        );
+    },
+
+    // -------------------------------------------------------------------------
+    // Factory processes
+    // -------------------------------------------------------------------------
+
+    getFactoryProcesses(factoryId) {
+        return request(
+            `/factories/${factoryId}/processes`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    addFactoryProcess(factoryId, payload) {
+        return request(
+            `/factories/${factoryId}/processes`,
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    updateFactoryProcess(
+        factoryId,
+        factoryProcessId,
+        payload
+    ) {
+        return request(
+            `/factories/${factoryId}/processes/${factoryProcessId}`,
+            {
+                method: "PATCH",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    removeFactoryProcess(
+        factoryId,
+        factoryProcessId
+    ) {
+        return request(
+            `/factories/${factoryId}/processes/${factoryProcessId}`,
+            {
+                method: "DELETE",
+            }
+        );
+    },
+
+    // -------------------------------------------------------------------------
+    // Factory energy profiles
+    // -------------------------------------------------------------------------
+
+    getFactoryEnergyProfiles(factoryId, year) {
+        return request(
+            `/factories/${factoryId}/energy-profiles${encodeQuery({
+                year,
+            })}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    createFactoryEnergyProfile(
+        factoryId,
+        payload
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-profiles`,
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    getFactoryEnergyProfile(
+        factoryId,
+        profileId
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-profiles/${profileId}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    updateFactoryEnergyProfile(
+        factoryId,
+        profileId,
+        payload
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-profiles/${profileId}`,
+            {
+                method: "PATCH",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    // -------------------------------------------------------------------------
+    // Factory energy sources
+    // -------------------------------------------------------------------------
+
+    getFactoryEnergySources(
+        factoryId,
+        profileId
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-profiles/${profileId}/sources`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    addFactoryEnergySource(
+        factoryId,
+        profileId,
+        payload
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-profiles/${profileId}/sources`,
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    updateFactoryEnergySource(
+        factoryId,
+        profileId,
+        sourceId,
+        payload
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-profiles/${profileId}/sources/${sourceId}`,
+            {
+                method: "PATCH",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    removeFactoryEnergySource(
+        factoryId,
+        profileId,
+        sourceId
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-profiles/${profileId}/sources/${sourceId}`,
+            {
+                method: "DELETE",
+            }
+        );
+    },
+
+    // -------------------------------------------------------------------------
+    // Factory energy bills
+    // -------------------------------------------------------------------------
+
+    getFactoryEnergyBills(
+        factoryId,
+        params = {}
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-bills${encodeQuery(params)}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    createFactoryEnergyBill(
+        factoryId,
+        payload
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-bills`,
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    getFactoryEnergyBill(
+        factoryId,
+        billId
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-bills/${billId}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    updateFactoryEnergyBill(
+        factoryId,
+        billId,
+        payload
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-bills/${billId}`,
+            {
+                method: "PATCH",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    removeFactoryEnergyBill(
+        factoryId,
+        billId
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-bills/${billId}`,
+            {
+                method: "DELETE",
+            }
+        );
+    },
+
+    verifyFactoryEnergyBill(
+        factoryId,
+        billId,
+        payload = {}
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-bills/${billId}/verify`,
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    rejectFactoryEnergyBill(
+        factoryId,
+        billId,
+        payload = {}
+    ) {
+        return request(
+            `/factories/${factoryId}/energy-bills/${billId}/reject`,
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    // -------------------------------------------------------------------------
+    // Factory year summaries
+    // -------------------------------------------------------------------------
+
+    getFactorySummaries(
+        factoryId,
+        year
+    ) {
+        return request(
+            `/factories/${factoryId}/summaries${encodeQuery({
+                year,
+            })}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    getFactorySummary(
+        factoryId,
+        year
+    ) {
+        return request(
+            `/factories/${factoryId}/summaries/${year}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    // -------------------------------------------------------------------------
+    // Calculation releases
+    // -------------------------------------------------------------------------
+
+    getCalculationReleases(status) {
+        return request(
+            `/calculation-releases${encodeQuery({
+                status,
+            })}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    createCalculationRelease(payload) {
+        return request(
+            "/calculation-releases",
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    getCalculationRelease(releaseId) {
+        return request(
+            `/calculation-releases/${releaseId}`,
+            {
+                method: "GET",
+            }
+        );
+    },
+
+    updateCalculationRelease(
+        releaseId,
+        payload
+    ) {
+        return request(
+            `/calculation-releases/${releaseId}`,
+            {
+                method: "PATCH",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    activateCalculationRelease(
+        releaseId,
+        payload = {}
+    ) {
+        return request(
+            `/calculation-releases/${releaseId}/activate`,
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+
+    closeCalculationRelease(
+        releaseId,
+        payload = {}
+    ) {
+        return request(
+            `/calculation-releases/${releaseId}/close`,
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+    },
+};
+
+================================================================================
+FILE: src/lib/api_sources.js
+================================================================================
+
+import { request, encodeQuery } from '$lib/client.js';
+
+/**
+ * Helper to resolve the base API URL and auth token for multipart/form-data uploads
+ * without forcing `Content-Type: application/json`.
+ */
+async function uploadMultipart(path, formData) {
+	const baseUrl = import.meta.env.VITE_API_URL || '';
+	const token =
+		typeof window !== 'undefined'
+			? localStorage.getItem('access_token') ||
+				localStorage.getItem('token') ||
+				sessionStorage.getItem('access_token')
+			: null;
+
+	const headers = {};
+	if (token) {
+		headers['Authorization'] = `Bearer ${token}`;
+	}
+
+	const res = await fetch(`${baseUrl}${path}`, {
+		method: 'POST',
+		headers,
+		body: formData,
+		credentials: 'include'
+	});
+
+	let data = null;
+	try {
+		data = await res.json();
+	} catch {
+		data = null;
+	}
+
+	if (!res.ok) {
+		const message =
+			data?.message ||
+			data?.error ||
+			`Upload failed (${res.status})`;
+		throw new Error(message);
+	}
+
+	return data;
+}
+
+export const sourcesApi = {
+	getSourcesSummary() {
+		return request('/sources/summary', { method: 'GET' });
+	},
+
+	listSources(params = {}) {
+		const qs = encodeQuery(params);
+		return request(`/sources${qs ? `?${qs}` : ''}`, { method: 'GET' });
+	},
+
+	createSource(payload) {
+		return request('/sources', {
+			method: 'POST',
+			body: JSON.stringify(payload)
+		});
+	},
+
+	getSourceDetail(sourceId) {
+		return request(`/sources/${sourceId}`, { method: 'GET' });
+	},
+
+	updateSource(sourceId, payload) {
+		return request(`/sources/${sourceId}`, {
+			method: 'PATCH',
+			body: JSON.stringify(payload)
+		});
+	},
+
+	deleteSource(sourceId) {
+		return request(`/sources/${sourceId}`, { method: 'DELETE' });
+	},
+
+	syncSource(sourceId) {
+		return request(`/sources/${sourceId}/sync`, { method: 'POST' });
+	},
+
+	uploadSourceFile({ file, data_domain, source_name, source_id }) {
+		const formData = new FormData();
+		formData.append('file', file);
+		formData.append('data_domain', data_domain);
+		if (source_name) formData.append('source_name', source_name);
+		if (source_id) formData.append('source_id', String(source_id));
+		return uploadMultipart('/sources/upload', formData);
+	},
+
+	listIngestionJobs(params = {}) {
+		const qs = encodeQuery(params);
+		return request(`/sources/jobs${qs ? `?${qs}` : ''}`, { method: 'GET' });
+	}
+};
+
+================================================================================
+FILE: src/lib/api_corporate.js
+================================================================================
+
+import { request, encodeQuery, BASE_URL } from "./client";
+
+export const corporateApi = {
+  getCorporateSummary: () => request('/corporate/summary', { method: 'GET' }),
+
+  getCorpSuppliers: (params = {}) =>
+    request(`/corporate/suppliers${encodeQuery(params)}`, { method: 'GET' }),
+  createCorpSupplier: (payload) =>
+    request('/corporate/suppliers', { method: 'POST', body: JSON.stringify(payload) }),
+  getCorpSupplierDetail: (id) =>
+    request(`/corporate/suppliers/${id}`, { method: 'GET' }),
+  requestCorpSupplierData: (id) =>
+    request(`/corporate/suppliers/${id}/request-data`, { method: 'POST' }),
+  exportCorpSuppliersUrl: `${BASE_URL}/corporate/suppliers/export`,
+
+  getCorpCertificates: (params = {}) =>
+    request(`/corporate/certificates${encodeQuery(params)}`, { method: 'GET' }),
+  uploadCorpCertificate: (formData) => uploadMultipart('/corporate/certificates', formData),
+  getCorpCertificateFileUrl: (id, download = false) =>
+    `${BASE_URL}/corporate/certificates/${id}/file${download ? '?download=1' : ''}`,
+
+  getCorpBatches: (params = {}) =>
+    request(`/corporate/batches${encodeQuery(params)}`, { method: 'GET' }),
+  createCorpBatch: (payload) =>
+    request('/corporate/batches', { method: 'POST', body: JSON.stringify(payload) }),
+  publishCorpBatchDpp: (id) =>
+    request(`/corporate/batches/${id}/publish-dpp`, { method: 'PATCH' }),
+  getCorpSerials: (params = {}) =>
+    request(`/corporate/serials${encodeQuery(params)}`, { method: 'GET' }),
+  getCorpPassport: (identifier) =>
+    request(`/corporate/passport/${identifier}`, { method: 'GET' }),
+};
+

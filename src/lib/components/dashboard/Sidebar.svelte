@@ -88,26 +88,26 @@
         }
     ];
 
-    let corporateOpen = $state(false);
+    let corporateOpen = $state($page.url.pathname.startsWith('/corporate'));
 
     const corporateItems = [
         {
             name: 'Supplier Registry',
-            path: '/suppliers',
+            path: '/corporate/suppliers',
             icon: 'M5 20V5a2 2 0 012-2h10a2 2 0 012 2v15 M3 20h18 M9 7h6 M9 11h6 M9 15h3'
         },
         {
             name: 'Certificate Vault',
-            path: '/compliance/vault',
+            path: '/corporate/certificates',
             icon: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z M9 12l2 2 4-4'
         },
         {
             name: 'Batches & Serials',
-            path: '/dpp/batches',
+            path: '/corporate/batches',
             icon: 'M6 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2z M8 8h8 M8 12h8 M8 16h4'
         }
     ];
-    onMount(async () => {
+   onMount(async () => {
         try {
             const userData = await api.getProfile(localStorage.getItem('access_token'));
             user.set(userData);

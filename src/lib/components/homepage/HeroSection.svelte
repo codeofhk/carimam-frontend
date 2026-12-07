@@ -1,8 +1,8 @@
 <script>
-  let activeTab = 'Overview';
-  let activeSidebarItem = 'Products';
-  let showDetails = true;
-  let isPlaying = false;
+  let activeTab = $state('Overview');
+  let activeSidebarItem = $state('Products');
+  let showDetails = $state(true);
+  let isPlaying = $state(false);
 
   const tabs = ['Overview', 'Insights', 'Raw data'];
 

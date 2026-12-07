@@ -9,15 +9,16 @@
             goto('/dashboard', { replaceState: true });
         }
     });
-    let email = '';
-    let password = '';
-    let loading = false;
-    let error = '';
-    let showForgotModal = false;
-    let forgotEmail = '';
-    let forgotLoading = false;
-    let forgotMessage = '';
-    let forgotError = '';
+    let email = $state('');
+    let password = $state('');
+    let loading = $state(false);
+    let error = $state('');
+
+    let showForgotModal = $state(false);
+    let forgotEmail = $state('');
+    let forgotLoading = $state(false);
+    let forgotMessage = $state('');
+    let forgotError = $state('');
     async function handleLogin() {
         if (!email || !password) {
             error = 'Please fill in all fields.';
@@ -61,7 +62,7 @@
         {#if error}
             <div class="alert alert-error">{error}</div>
         {/if}
-        <form on:submit|preventDefault={handleLogin}>
+        <form onsubmit={(e) => { e.preventDefault(); handleLogin(); }}>
             <div class="form-group">
                 <label for="email">Email</label>
                 <input
@@ -89,7 +90,7 @@
             </button>
         </form>
         <div class="forgot-link">
-            <button on:click={() => (showForgotModal = true)}>
+            <button onclick={() => (showForgotModal = true)}>
                 Forgot Password?
             </button>
         </div>
@@ -105,8 +106,12 @@
     </div>
 </div>
 {#if showForgotModal}
-    <div class="modal-overlay" on:click={closeForgotModal}>
-        <div class="modal" on:click|stopPropagation>
+    <div
+        class="modal-overlay"
+        role="presentation"
+        onclick={(e) => { if (e.target === e.currentTarget) closeForgotModal(); }}
+    >
+    <div class="modal" role="dialog" aria-modal="true">
             <h3>Reset Password</h3>
             {#if forgotMessage}
                 <div class="alert alert-success">{forgotMessage}</div>
@@ -125,8 +130,8 @@
                     <div class="alert alert-error">{forgotError}</div>
                 {/if}
                 <div class="modal-actions">
-                    <button class="btn secondary" on:click={closeForgotModal}>Cancel</button>
-                    <button class="btn primary" on:click={handleForgotPassword} disabled={forgotLoading}>
+                    <button class="btn secondary" onclick={closeForgotModal}>Cancel</button>
+                    <button class="btn primary" onclick={handleForgotPassword} disabled={forgotLoading}>
                         {forgotLoading ? 'Sending...' : 'Send Reset Link'}
                     </button>
                 </div>
