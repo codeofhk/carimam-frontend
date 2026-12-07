@@ -1,5 +1,6 @@
 import { browser } from "$app/environment";
-export const BASE_URL = import.meta.env.VITE_API_URL;
+
+export const BASE_URL = import.meta.env.VITE_API_URL?.replace(/\/+$/, "");
 
 // Helper to attach JWT token
 export async function request(path, options = {}) {
