@@ -5,7 +5,7 @@ export function load({ url }) {
 	if (browser && !building) {
 		const accessToken = localStorage.getItem('access_token');
 
-		if (accessToken && url.pathname === '/login') {
+		if (accessToken && url.pathname === '/') {
 			throw redirect(307, '/dashboard');
 		}
 	}
