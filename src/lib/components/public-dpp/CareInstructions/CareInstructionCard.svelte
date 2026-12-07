@@ -1,10 +1,11 @@
 <script>
+    import { asset } from "$app/paths";
     let { item } = $props();
 </script>
 
 <article class="card">
     <div class="icon-box">
-        <img src={item.icon} alt="" aria-hidden="true" />
+        <img src={asset(item.icon)} alt="" aria-hidden="true" />
         <strong>{item.title}</strong>
     </div>
 

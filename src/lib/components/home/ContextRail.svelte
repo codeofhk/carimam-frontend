@@ -1,5 +1,6 @@
 <script>
     import { api } from '$lib/api.js';
+    import { resolve, asset } from '$app/paths';
 
     let {
         workspace = null,
@@ -57,12 +58,12 @@
     <div class="rail-card">
         <div class="rail-head-row">
             <h3>Your projects</h3>
-            <a href="/product/model" class="accent-link">+ Create</a>
+            <a href={resolve("/product/model")} class="accent-link">+ Create</a>
         </div>
 
         {#if projects.length === 0}
             <p class="empty-txt">No projects found</p>
-            <a href="/product/model" class="rail-btn">+ Create project</a>
+            <a href={resolve("/product/model")} class="rail-btn">+ Create project</a>
         {:else}
             <ul class="project-list">
                 {#each projects as proj}
@@ -117,7 +118,7 @@
     <div class="rail-card">
         <div class="rail-head-row">
             <h3>Data completeness</h3>
-            <a href="/factories" class="accent-link">Improve →</a>
+            <a href={resolve("/factories")} class="accent-link">Improve →</a>
         </div>
 
         <div class="stacked-bar">

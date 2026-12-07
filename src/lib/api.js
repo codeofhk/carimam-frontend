@@ -27,8 +27,8 @@ export const api = {
             body: JSON.stringify({ email }),
         }),
     // SSO URLs – will redirect the browser
-    googleLoginUrl: `${BASE_URL}/api/auth/sso/google`,
-    microsoftLoginUrl: `${BASE_URL}/api/auth/sso/microsoft`,
+    googleLoginUrl: `${BASE_URL}/auth/sso/google`,
+    microsoftLoginUrl: `${BASE_URL}/auth/sso/microsoft`,
 
     getProfile: (access_token) => 
         request("/auth/profile", { 

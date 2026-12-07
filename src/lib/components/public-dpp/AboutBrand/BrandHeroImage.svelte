@@ -1,9 +1,10 @@
 <script>
+    import { asset } from "$app/paths";
     let { image, alt } = $props();
 </script>
 
 <div class="hero-image">
-    <img src="/images/company/1.jpeg" {alt} />
+    <img src={asset("/images/company/1.jpeg")} {alt} />
 </div>
 
 <style>

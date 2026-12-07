@@ -1,5 +1,6 @@
 <script>
     import { publicDppProduct } from '$lib/data/public-dpp/dummy-product.js';
+    import { asset } from '$app/paths';
 
     let { product } = $props();
 
@@ -55,7 +56,7 @@
 <section class="hero">
     <div class="product-image-wrap">
         <img
-            src="/images/product/1.png"
+            src={asset("/images/product/1.png")}
             alt={product.name}
             class="product-image"
         />

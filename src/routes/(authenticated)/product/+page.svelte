@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 
 	const PALETTE = [
 		'#8C4A32', // Rust Terracotta
@@ -184,7 +185,7 @@
 			<button class="btn btn-secondary" onclick={exportCsv} disabled={filteredProducts.length === 0}>
 				Export Products CSV
 			</button>
-			<button class="btn btn-primary" onclick={() => goto('/product/model')}>
+			<button class="btn btn-primary" onclick={() => goto(resolve('/product/model'))}>
 				Model Changes
 			</button>
 		</div>
@@ -343,7 +344,7 @@
 						</tr>
 					{:else}
 						{#each filteredProducts as product (product.id)}
-							<tr class="clickable" onclick={() => goto(`/product/${product.id}`)}>
+							<tr class="clickable" onclick={() => goto(resolve(`/product/${product.id}`))}>
 								<td>
 									<div class="name-line">
 										<span
@@ -366,7 +367,7 @@
 								<td onclick={(e) => e.stopPropagation()}>
 									<button
 										class="btn btn-secondary btn-sm"
-										onclick={() => goto(`/product/${product.id}`)}
+										onclick={() => goto(resolve(`/product/${product.id}`))}
 									>
 										Inspect
 									</button>

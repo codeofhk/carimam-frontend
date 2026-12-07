@@ -1,4 +1,5 @@
 <script>
+    import { resolve } from "$app/paths";
     let {
         metrics = [],
         currentVersion = 'v48',
@@ -19,7 +20,7 @@
 <section class="pinned-section">
     <div class="section-header">
         <h2>Pinned Metrics</h2>
-        <a href="/explorer" class="outline-link">View all metrics</a>
+        <a href={resolve("/explorer")} class="outline-link">View all metrics</a>
     </div>
 
     <div class="table-card">

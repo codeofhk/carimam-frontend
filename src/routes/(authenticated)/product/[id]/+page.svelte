@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import ShareModal from '$lib/components/product/ShareModal.svelte';
+	import { resolve, asset } from '$app/paths';
 
 	// Color palette mapped to activityType / activityTypeName
 	const ACTIVITY_COLORS = {
@@ -299,7 +300,7 @@
 <div class="product-detail-page">
 	<!-- Top Breadcrumb & Actions -->
 	<div class="top-bar">
-		<a href="/product" class="back-link">
+		<a href={resolve("/product")} class="back-link">
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
 				<polyline points="15 18 9 12 15 6" />
 			</svg>
@@ -318,7 +319,7 @@
 				</select>
 			</div>
 			<button class="btn btn-secondary" onclick={() => (showShareModal = true)}>Share</button>
-			<button class="btn btn-primary" onclick={() => goto('/product/model')}>Model Changes</button>
+			<button class="btn btn-primary" onclick={() => goto(resolve('/product/model'))}>Model Changes</button>
 		</div>
 	</div>
 

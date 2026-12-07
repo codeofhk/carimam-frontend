@@ -5,6 +5,7 @@
     import { materialsApi } from '$lib/api_materials.js';
     import MaterialDetailDrawer from '$lib/components/materials/MaterialDetailDrawer.svelte';
     import AddMaterialModal from '$lib/components/materials/AddMaterialModal.svelte';
+    import { resolve } from '$app/paths';
 
     const { summary, materials, options, filters, loading, error } = materialsStore;
 
@@ -195,7 +196,7 @@
                                 </td>
                                 <td>
                                     <div class="sup-cell">
-                                        <a href="/suppliers" onclick={(e) => e.stopPropagation()}>{mat.supplier_name}</a>
+                                        <a href={resolve("/suppliers")} onclick={(e) => e.stopPropagation()}>{mat.supplier_name}</a>
                                         <span class="sub-line">{mat.origin_country}</span>
                                     </div>
                                 </td>

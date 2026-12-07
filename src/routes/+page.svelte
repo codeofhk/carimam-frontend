@@ -3,10 +3,11 @@
     import { api } from '$lib/api.js';
     import { setAuth } from '$lib/stores/auth.js';
     import { goto } from '$app/navigation';
+    import { resolve, asset } from '$app/paths';
     onMount(() => {
         const access_token = localStorage.getItem('access_token');
         if (access_token) {
-            goto('/dashboard', { replaceState: true });
+            goto(resolve('/dashboard'), { replaceState: true });
         }
     });
     let email = $state('');
@@ -29,7 +30,7 @@
         try {
             const res = await api.login(email, password);
             setAuth(res.access_token, res.refresh_token);
-            goto('/dashboard');
+            goto(resolve('/dashboard'));
         } catch (err) {
             error = err.error || 'Login failed. Please check your credentials.';
         } finally {
@@ -99,9 +100,9 @@
         </div>
         <div class="sso-buttons">
             <a href={api.googleLoginUrl} class="sso-btn google">
-                <img src="/images/logos/google-icon.svg" alt="" />Google</a>
+                <img src={asset("/images/logos/google-icon.svg")} alt="" />Google</a>
             <a href={api.microsoftLoginUrl} class="sso-btn microsoft">
-                <img src="/images/logos/microsoft-icon.svg" alt="" />Microsoft</a>
+                <img src={asset("/images/logos/microsoft-icon.svg")} alt="" />Microsoft</a>
         </div>
     </div>
 </div>

@@ -4,6 +4,7 @@
   import MegaMenu from './MegaMenu.svelte';
   import ModalProvider from '$lib/components/common/ModalProvider.svelte';
   import { openModal } from '$lib/stores/modal.svelte';
+  import { resolve } from '$app/paths';
 
   let scrolled = false;
   let menuOpen = false;
@@ -27,7 +28,7 @@
 
 <header class:scrolled class="site-header">
   <nav class="nav">
-    <a href="/" class="logo">CARIMAN</a>
+    <a href={resolve("/")} class="logo">CARIMAN</a>
 
     <div class="desktop-nav">
       <button

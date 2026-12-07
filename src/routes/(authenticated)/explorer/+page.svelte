@@ -1,4 +1,5 @@
 <script>
+	import { resolve } from '$app/paths';
 	import UnderMaintenance from '$lib/components/UnderMaintenance.svelte';
 </script>
 
@@ -6,7 +7,7 @@
 	title="Impact Explorer"
 	badge="Measure · In Development"
 	subtitle="We are building the multi-dimensional LCA explorer so you can slice environmental footprints across SKUs, materials, factories, and PEFCR indicators."
-	backHref="/product"
+	backHref={resolve("/product")}
 	backLabel="Back to Products"
 	highlights={[
 		'Cross-SKU hotspot comparison across all 16 PEFCR indicators',

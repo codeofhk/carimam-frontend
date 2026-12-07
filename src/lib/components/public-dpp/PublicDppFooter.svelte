@@ -1,4 +1,5 @@
 <script>
+    import { resolve } from "$app/paths";
     let { updatedAt } = $props();
 </script>
 
@@ -15,7 +16,7 @@
         and ISO 14044:2006 compliance.
     </p>
 
-    <a href="/methodology">Learn more</a>
+    <a href={resolve("/methodology")}>Learn more</a>
 
     <div class="certifications" aria-label="Certification marks">
         <span>ISO<br /><small>14040-44</small></span>

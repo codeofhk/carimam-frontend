@@ -3,7 +3,7 @@
     import { onMount } from 'svelte';
     import { setAuth } from '$lib/stores/auth.js';
     import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
+    import { resolve } from '$app/paths';
 
     onMount(async () => {
         const urlParams = new URLSearchParams(window.location.search);
@@ -15,10 +15,10 @@
         if (accessToken) {
             // Update your setAuth store method to accept and save user data to localStorage
             setAuth(accessToken, refreshToken);
-            goto('/dashboard');
+            goto(resolve('/dashboard'));
         } else {
             // Handle error – maybe show a message
-            goto('/login?error=sso_failed');
+            goto(resolve('/'));
         }
     });
 </script>

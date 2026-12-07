@@ -4,6 +4,7 @@
     import Sidebar from '$lib/components/dashboard/Sidebar.svelte';
     import { isAuthenticated } from '$lib/stores/auth.js';
     import { clickOutside } from '$lib/actions/clickOutside';
+    import { resolve } from '$app/paths';
     // Svelte 5 destructuring layout prop snippet injection
     let { children } = $props();
     let isSearchOpen = $state(false);
@@ -31,7 +32,7 @@
     onMount(() => {
         if (!localStorage.getItem('access_token')) {
             isAuthenticated.set(false);
-            goto('/login');
+            goto(resolve('/'));
         } else {
             isAuthenticated.set(true);
         }

@@ -1,4 +1,5 @@
 <script>
+    import { resolve } from "$app/paths";
     let { data = null } = $props();
 </script>
 
@@ -17,7 +18,7 @@
             </div>
             <p class="empty-title">No data</p>
             <p class="empty-sub">Link material scope certificates to track compliance coverage.</p>
-            <a href="/compliance/vault" class="cta-btn">Add certificates</a>
+            <a href={resolve("/corporate/certificates")} class="cta-btn">Add certificates</a>
         </div>
     {:else}
         <div class="cert-body">

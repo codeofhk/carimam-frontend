@@ -1,4 +1,5 @@
 <script>
+	import { resolve } from '$app/paths';
 	import UnderMaintenance from '$lib/components/UnderMaintenance.svelte';
 </script>
 
@@ -6,7 +7,7 @@
 	title="Custom Views & Reports"
 	badge="Measure · In Development"
 	subtitle="Saved analytical dashboards and custom stakeholder reporting views are currently under construction."
-	backHref="/product"
+	backHref={resolve("/product")}
 	backLabel="Back to Products"
 	highlights={[
 		'Save custom filtered slices for merchandising and sustainability teams',

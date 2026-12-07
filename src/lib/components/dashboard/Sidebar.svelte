@@ -4,6 +4,7 @@
     import { page } from '$app/stores';
     import { goto } from '$app/navigation';
     import { api } from '$lib/api';
+    import { resolve, asset } from '$app/paths';
     let {onSearchTrigger} = $props();
     // Grouped, DPP-focused navigation data tree
     const menuGroups = [
@@ -117,14 +118,14 @@
     });
     function handleLogout() {
         clearAuth();
-        goto('/');
+        goto(resolve('/'));
     }
 </script>
 <aside class="sidebar">
     <!-- Brand Context Platform Identity Header -->
     <div class="logo-area">
         <img
-            src="/images/logos/carimam.svg"
+            src={asset("/images/logos/carimam.svg")}
             class="logo-mark"
             alt="carimam"
         />
@@ -137,7 +138,7 @@
         <button
             class="nav-item"
             class:active={$page.url.pathname === '/dashboard'}
-            onclick={() => goto('/dashboard')}
+            onclick={() => goto(resolve('/dashboard'))}
         >
             <svg
                 viewBox="0 0 24 24"
@@ -230,7 +231,7 @@
                                             class:active={
                                                 $page.url.pathname === subItem.path
                                             }
-                                            onclick={() => goto(subItem.path)}
+                                            onclick={() => goto(resolve(subItem.path))}
                                         >
                                             <svg
                                                 viewBox="0 0 24 24"
@@ -255,7 +256,7 @@
                             <button
                                 class="nav-item"
                                 class:active={$page.url.pathname === item.path}
-                                onclick={() => goto(item.path)}
+                                onclick={() => goto(resolve(item.path))}
                             >
                                 <svg
                                     viewBox="0 0 24 24"

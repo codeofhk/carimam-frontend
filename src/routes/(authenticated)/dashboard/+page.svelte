@@ -3,6 +3,7 @@
     import { goto } from '$app/navigation';
     import { user } from '$lib/stores/auth.js';
     import { api } from '$lib/api.js';
+    import { resolve, asset } from '$app/paths';
 
     import CopilotBar from '$lib/components/home/CopilotBar.svelte';
     import KpiStrip from '$lib/components/home/KpiStrip.svelte';
@@ -71,7 +72,7 @@
                 >
                     Export Summary
                 </button>
-                <button type="button" class="btn-primary" onclick={() => goto('/product')}>
+                <button type="button" class="btn-primary" onclick={() => goto(resolve('/product'))}>
                     + New LCA
                 </button>
             </div>
@@ -115,7 +116,7 @@
                     <section class="views-section">
                         <div class="views-header">
                             <h2>Views</h2>
-                            <a href="/views" class="manage-btn">Manage views</a>
+                            <a href={resolve("/views")} class="manage-btn">Manage views</a>
                         </div>
 
                         <div class="views-grid">
