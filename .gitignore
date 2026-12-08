@@ -43,3 +43,5 @@ coverage/
 
 # Archives
 *.zip
+
+.frontend.txt

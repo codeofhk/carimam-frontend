@@ -101,8 +101,8 @@
         <div class="sso-buttons">
             <a href={api.googleLoginUrl} class="sso-btn google">
                 <img src={asset("/images/logos/google-icon.svg")} alt="" />Google</a>
-            <a href={api.microsoftLoginUrl} class="sso-btn microsoft">
-                <img src={asset("/images/logos/microsoft-icon.svg")} alt="" />Microsoft</a>
+            <!-- <a href={api.microsoftLoginUrl} class="sso-btn microsoft">
+                <img src={asset("/images/logos/microsoft-icon.svg")} alt="" />Microsoft</a> -->
         </div>
     </div>
 </div>
