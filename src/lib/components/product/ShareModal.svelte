@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { browser } from '$app/environment';
 	import { api } from '$lib/api';
+	import { resolve } from '$app/paths';
 
 	let {
 		open = $bindable(false),
@@ -19,11 +20,15 @@
 	let copied = $state(false);
 	let requestId = 0;
 
+	let publicPath = $derived(
+		publicToken ? resolve('/dpp/[token]', { token: publicToken }) : ''
+	);
+
 	let publicUrl = $derived.by(() => {
-		if (!publicToken) return '';
+		if (!publicPath) return '';
 		const origin = browser ? window.location.origin : 'http://localhost:5173';
-		return `${origin}/dpp/${publicToken}`;
-	});
+		return `${origin}${publicPath}`;
+		});
 
 	let qrUrl = $derived(publicToken ? api.getPassportQRUrl(publicToken) : '');
 
