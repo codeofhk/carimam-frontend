@@ -36,4 +36,12 @@
             gap: 25px;
         }
     }
+
+
+    @media (max-width: 640px) {
+        .journey {
+            gap: 18px;
+            padding-bottom: 20px;
+        }
+    }
 </style>

@@ -138,4 +138,20 @@
     .flag {
         font-size: 18px;
     }
+
+    @media (max-width: 640px) {
+        .timeline-row {
+            min-height: 58px;
+            column-gap: 12px;
+        }
+
+        .timeline-content strong {
+            margin-bottom: 5px;
+            font-size: 15px;
+        }
+
+        .country {
+            font-size: 14.5px;
+        }
+    }
 </style>

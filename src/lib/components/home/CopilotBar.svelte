@@ -306,4 +306,56 @@
     @keyframes spin {
         to { transform: rotate(360deg); }
     }
+
+    @media (max-width: 640px) {
+        .copilot-card {
+            padding: 12px;
+            box-sizing: border-box;
+        }
+
+        .input-row {
+            padding: 6px 8px 6px 12px;
+        }
+
+        .input-row input {
+            min-width: 0;
+            font-size: 14px;
+        }
+
+        .submit-btn {
+            min-width: 44px;
+            min-height: 44px;
+        }
+
+        .chips-row {
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .chip {
+            width: 100%;
+            min-height: 44px;
+            box-sizing: border-box;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        .error-box,
+        .citation-pill {
+            font-size: 13px;
+        }
+
+        .dismiss-btn {
+            min-height: 44px;
+            padding: 0 8px;
+            font-size: 13px;
+        }
+
+        .suggested-link {
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            font-size: 13px;
+        }
+    }
 </style>

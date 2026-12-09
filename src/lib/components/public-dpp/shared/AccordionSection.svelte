@@ -55,4 +55,13 @@
             padding-inline: 0;
         }
     }
+
+    @media (max-width: 640px) {
+        .heading {
+            min-height: 44px;
+            padding: 18px 0 14px;
+            gap: 12px;
+            font-size: 16px;
+        }
+    }
 </style>

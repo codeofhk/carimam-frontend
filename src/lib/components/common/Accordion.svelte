@@ -132,4 +132,28 @@
     padding-bottom: 1.5rem;
     opacity: 1;
   }
+
+  @media (max-width: 640px) {
+    .accordion-button {
+      padding: 1rem 0;
+      min-height: 44px;
+      gap: 0.75rem;
+    }
+
+    .accordion-question {
+      padding-right: 0.5rem;
+      font-size: 1rem;
+      line-height: 1.4;
+    }
+
+    .accordion-answer {
+      padding-right: 0.5rem;
+      font-size: 0.9375rem;
+      line-height: 1.6;
+    }
+
+    .accordion-content.open .accordion-answer {
+      padding-bottom: 1.125rem;
+    }
+  }
 </style>

@@ -244,4 +244,48 @@
             justify-content: flex-start;
         }
     }
+
+    @media (max-width: 640px) {
+        .bill-head {
+            display: none;
+        }
+
+        .bill-row {
+            grid-template-columns: 1fr;
+            gap: 8px;
+            padding: 12px;
+            font-size: 13px;
+        }
+
+        .period {
+            flex-wrap: wrap;
+            white-space: normal;
+            font-size: 13px;
+        }
+
+        .source {
+            font-size: 13px;
+        }
+
+        .status {
+            padding: 4px 8px;
+            font-size: 13px;
+        }
+
+        .actions {
+            justify-content: flex-start;
+            gap: 8px;
+            margin-top: 4px;
+        }
+
+        .tiny {
+            min-width: 44px;
+            min-height: 44px;
+            font-size: 15px;
+        }
+
+        .empty {
+            font-size: 13px;
+        }
+    }
 </style>

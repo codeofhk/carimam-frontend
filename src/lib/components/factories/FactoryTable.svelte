@@ -301,4 +301,38 @@
         0% { background-position: 200% 0; }
         100% { background-position: -200% 0; }
     }
+
+    @media (max-width: 640px) {
+        .table-shell {
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        th,
+        td {
+            padding: 10px;
+        }
+
+        .name-cell {
+            min-width: 190px;
+        }
+
+        .factory-code {
+            font-size: 13px;
+        }
+
+        .country-dot {
+            padding: 0 4px;
+            font-size: 13px;
+        }
+
+        .status-pill {
+            font-size: 13px;
+        }
+
+        .row-action {
+            min-width: 44px;
+            min-height: 44px;
+        }
+    }
 </style>

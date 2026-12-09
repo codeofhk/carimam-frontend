@@ -484,4 +484,46 @@
       margin-left: auto;
     }
   }
+
+  @media (max-width: 640px) {
+    .ai-widget {
+      right: 0.75rem;
+      bottom: 0.75rem;
+      left: 0.75rem;
+    }
+
+    .chat-window {
+      width: 100%;
+      height: min(500px, 72vh);
+      box-sizing: border-box;
+    }
+
+    .close-button {
+      min-width: 44px;
+      min-height: 44px;
+      justify-content: center;
+    }
+
+    .message-data,
+    .suggestions > p,
+    .suggestion-button {
+      font-size: 0.8125rem;
+    }
+
+    .suggestion-button {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      padding: 0.625rem 0.75rem;
+    }
+
+    .chat-form button {
+      min-height: 44px;
+    }
+
+    .chat-trigger {
+      min-height: 44px;
+      margin-left: auto;
+    }
+  }
 </style>

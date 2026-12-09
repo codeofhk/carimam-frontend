@@ -291,4 +291,54 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+
+  @media (max-width: 640px) {
+    .hotspots-section {
+      padding: 3.5rem 0;
+    }
+
+    .hotspots-container {
+      padding: 0 1rem;
+      gap: 2rem;
+      box-sizing: border-box;
+    }
+
+    .hotspots-content h2 {
+      margin-bottom: 1rem;
+      font-size: 1.75rem;
+      line-height: 2.125rem;
+    }
+
+    .hotspots-description {
+      margin-bottom: 1.5rem;
+      font-size: 0.9375rem;
+    }
+
+    .carbon-category {
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .detail-card {
+      min-height: 220px;
+      padding: 1.25rem;
+      box-sizing: border-box;
+    }
+
+    .impact-badge {
+      font-size: 0.8125rem;
+    }
+
+    .detail-content h3 {
+      font-size: 1.375rem;
+      line-height: 1.75rem;
+    }
+
+    .emissions {
+      font-size: 1.75rem;
+      line-height: 2rem;
+    }
+  }
 </style>

@@ -48,15 +48,12 @@
     }
 
     @media (max-width: 640px) {
-        .tabs {
-            gap: 6px;
-            overflow-x: auto;
-        }
-
         button {
-            flex: 0 0 auto;
-            padding-inline: 8px;
-            font-size: 14px;
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            white-space: nowrap;
         }
     }
+   
 </style>

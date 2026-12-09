@@ -357,4 +357,79 @@
     .res-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .res-meta span { display: block; font-size: 11px; opacity: 0.85; }
     .res-meta strong { font-size: 15px; }
+
+    @media (max-width: 640px) {
+        .drawer-panel {
+            width: 100vw;
+            max-width: 100%;
+        }
+
+        .drawer-head {
+            padding: 16px;
+        }
+
+        .head-eyebrow,
+        .head-sub {
+            font-size: 13px;
+        }
+
+        .drawer-head h2 {
+            font-size: 17px;
+        }
+
+        .close-btn {
+            min-width: 44px;
+            min-height: 44px;
+            flex-shrink: 0;
+        }
+
+        .drawer-tabs {
+            padding: 0 16px;
+            gap: 16px;
+            overflow-x: auto;
+        }
+
+        .drawer-tabs button {
+            min-height: 44px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .drawer-body {
+            padding: 16px;
+        }
+
+        .metrics-grid,
+        .two-col,
+        .res-meta {
+            grid-template-columns: 1fr;
+        }
+
+        .m-label,
+        .card-desc,
+        .field span,
+        .save-toast,
+        .slider-top,
+        .res-row span,
+        .res-meta span {
+            font-size: 13px;
+        }
+
+        .field input,
+        .field select {
+            width: 100%;
+            height: 44px;
+            box-sizing: border-box;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            min-height: 44px;
+            font-size: 14px;
+        }
+
+        .big-val {
+            font-size: 24px;
+        }
+    }
 </style>

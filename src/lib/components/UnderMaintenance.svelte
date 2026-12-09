@@ -267,4 +267,78 @@
 		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		font-variant-numeric: tabular-nums;
 	}
+
+
+	@media (max-width: 640px) {
+		.maintenance-page {
+			padding: 16px 12px;
+			box-sizing: border-box;
+		}
+
+		.maintenance-card {
+			padding: 24px 18px;
+			box-sizing: border-box;
+		}
+
+		.status-pill {
+			font-size: 13px;
+			margin-bottom: 16px;
+		}
+
+		.title {
+			font-size: 20px;
+			line-height: 1.25;
+		}
+
+		.subtitle {
+			font-size: 13.5px;
+			line-height: 1.55;
+		}
+
+		.eta-tag {
+			font-size: 13px;
+			flex-wrap: wrap;
+			justify-content: center;
+		}
+
+		.roadmap-box {
+			padding: 12px 14px;
+			margin-bottom: 20px;
+		}
+
+		.roadmap-lbl {
+			font-size: 13px;
+		}
+
+		.roadmap-list li {
+			align-items: flex-start;
+			font-size: 13.5px;
+		}
+
+		.check-dot {
+			margin-top: 6px;
+		}
+
+		.actions {
+			flex-direction: column;
+			width: 100%;
+		}
+
+		.btn {
+			width: 100%;
+			min-height: 44px;
+			box-sizing: border-box;
+			font-size: 14px;
+		}
+	}
+
+	@media (max-width: 400px) {
+		.maintenance-card {
+			padding: 20px 14px;
+		}
+
+		.title {
+			font-size: 18.5px;
+		}
+	}
 </style>

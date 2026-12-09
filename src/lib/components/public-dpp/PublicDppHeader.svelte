@@ -51,4 +51,15 @@
             padding-top: 22px;
         }
     }
+
+    @media (max-width: 640px) {
+        .header-inner {
+            width: calc(100% - 24px);
+            padding: 16px 0 14px;
+        }
+
+        h1 {
+            font-size: 18px;
+        }
+    }
 </style>

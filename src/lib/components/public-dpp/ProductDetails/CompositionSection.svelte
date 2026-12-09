@@ -57,4 +57,28 @@
     p:last-child {
         margin-bottom: 0;
     }
+
+
+    @media (max-width: 640px) {
+        .composition {
+            padding-bottom: 18px;
+        }
+
+        h4 {
+            margin-bottom: 10px;
+            font-size: 15px;
+        }
+
+        .item {
+            margin-bottom: 14px;
+        }
+
+        .item:last-child {
+            margin-bottom: 20px;
+        }
+
+        p {
+            font-size: 14.5px;
+        }
+    }
 </style>

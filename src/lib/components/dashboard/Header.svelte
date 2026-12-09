@@ -238,4 +238,60 @@
         background: #f1f5f9;
         border-radius: 0.75rem;
     }
+
+    @media (max-width: 640px) {
+        .dashboard-header {
+            left: 0;
+            padding: 0 0.75rem;
+            height: 3.75rem;
+            gap: 0.5rem;
+            max-width: 100vw;
+        }
+
+        .header-left {
+            min-width: 0;
+            max-width: none;
+        }
+
+        .search-icon {
+            left: 0.65rem;
+            width: 1rem;
+            height: 1rem;
+        }
+
+        .search-bar input {
+            padding: 0.5rem 0.75rem 0.5rem 2.25rem;
+            font-size: 0.875rem;
+            min-height: 44px;
+            box-sizing: border-box;
+        }
+
+        .header-right {
+            gap: 0.25rem;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            min-width: 44px;
+            min-height: 44px;
+        }
+
+        .profile-btn {
+            min-height: 44px;
+            padding: 0.25rem 0.375rem;
+            gap: 0.375rem;
+        }
+
+        .profile-name {
+            display: none;
+        }
+
+        .dropdown {
+            max-width: calc(100vw - 1.5rem);
+        }
+
+        .dropdown button {
+            min-height: 44px;
+        }
+    }
 </style>

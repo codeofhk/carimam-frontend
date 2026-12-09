@@ -559,4 +559,53 @@
     .nav-container::-webkit-scrollbar-thumb:hover {
         background: #B8B0A4;
     }
+
+    @media (max-width: 640px) {
+        .sidebar {
+            width: min(16rem, 82vw);
+            max-width: 100vw;
+        }
+
+        .logo-area {
+            height: 3.75rem;
+            padding: 0.875rem 1rem;
+        }
+
+        .logo-mark {
+            width: 36px;
+            height: 36px;
+        }
+
+        .nav-container {
+            padding: 1rem 0.625rem;
+        }
+
+        .group-title {
+            font-size: 0.8125rem;
+        }
+
+        .nav-item {
+            min-height: 44px;
+            padding: 0.625rem 0.75rem;
+            font-size: 0.875rem;
+        }
+
+        .sidebar-footer {
+            padding: 0.75rem 1rem;
+        }
+
+        .utility-btn {
+            min-height: 44px;
+            font-size: 0.875rem;
+        }
+
+        .user-name {
+            font-size: 0.8125rem;
+        }
+
+        .logout-btn {
+            min-width: 44px;
+            min-height: 44px;
+        }
+    }
 </style>

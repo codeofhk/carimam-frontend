@@ -171,4 +171,34 @@
             width: 100%;
         }
     }
+
+    @media (max-width: 640px) {
+        .view-card {
+            padding: 14px;
+            box-sizing: border-box;
+        }
+
+        .card-head p {
+            font-size: 13px;
+        }
+
+        .split-body {
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .donut-wrap {
+            width: 160px;
+            height: 160px;
+            max-width: 100%;
+        }
+
+        .legend-list {
+            width: 100%;
+        }
+
+        .legend-list li {
+            font-size: 13px;
+        }
+    }
 </style>

@@ -162,4 +162,36 @@
         margin-top: 6px;
         flex-shrink: 0;
     }
+
+    @media (max-width: 640px) {
+        .view-card {
+            padding: 14px;
+            box-sizing: border-box;
+        }
+
+        .card-head-row p,
+        .open-pill,
+        .all-clear {
+            font-size: 13px;
+        }
+
+        .alert-row {
+            min-height: 44px;
+            align-items: center;
+        }
+
+        .cat-badge {
+            font-size: 13px;
+        }
+
+        .alert-title {
+            font-size: 13.5px;
+            white-space: normal;
+        }
+
+        .alert-meta {
+            font-size: 13px;
+            white-space: normal;
+        }
+    }
 </style>

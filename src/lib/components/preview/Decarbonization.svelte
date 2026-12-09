@@ -389,4 +389,67 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+
+  @media (max-width: 640px) {
+    .decarbonization-section {
+      padding: 3.5rem 0;
+    }
+
+    .decarbonization-container {
+      padding: 0 1rem;
+      box-sizing: border-box;
+    }
+
+    .section-header {
+      margin-bottom: 2rem;
+    }
+
+    .section-header h2 {
+      font-size: 1.75rem;
+      line-height: 2.125rem;
+    }
+
+    .decarbonization-grid {
+      gap: 1.5rem;
+    }
+
+    .controls-card {
+      padding: 1.25rem;
+      gap: 1.5rem;
+    }
+
+    .control-group input[type="range"] {
+      min-height: 44px;
+    }
+
+    .results-card {
+      padding: 1.5rem 1.25rem;
+    }
+
+    .metrics-grid {
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .metric-value {
+      font-size: 1.5rem;
+      line-height: 1.875rem;
+    }
+
+    .reduction-header {
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .reduction-value {
+      font-size: 2.25rem;
+    }
+  }
+
+  @media (max-width: 400px) {
+    .reduction-value {
+      font-size: 1.875rem;
+    }
+  }
 </style>

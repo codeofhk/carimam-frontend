@@ -274,4 +274,51 @@
             min-width: 0;
         }
     }
+
+    @media (max-width: 640px) {
+        .hero {
+            padding: 28px 0 32px;
+            gap: 20px;
+        }
+
+        h2 {
+            margin: 8px 0 18px;
+            font-size: 26px;
+            line-height: 1.15;
+        }
+
+        .hero-metrics {
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .impact-card,
+        .french-score-card {
+            min-width: 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .impact-card {
+            padding: 16px;
+        }
+
+        .french-score-card > strong {
+            font-size: 34px;
+        }
+    }
+
+    @media (max-width: 400px) {
+        h2 {
+            font-size: 23px;
+        }
+
+        .metric-value {
+            font-size: 24px;
+        }
+
+        .french-score-card > strong {
+            font-size: 30px;
+        }
+    }
 </style>

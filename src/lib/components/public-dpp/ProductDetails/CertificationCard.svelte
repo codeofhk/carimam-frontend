@@ -53,4 +53,36 @@
         color: #232527;
         font-weight: 600;
     }
+
+    @media (max-width: 640px) {
+        .card {
+            max-width: 100%;
+        }
+
+        .logo-box {
+            width: 112px;
+            height: 112px;
+            margin-bottom: 12px;
+        }
+
+        .logo-box img {
+            max-width: 86px;
+            max-height: 86px;
+        }
+
+        h3 {
+            font-size: 18px;
+        }
+
+        p {
+            font-size: 14.5px;
+        }
+
+        a {
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            font-size: 14.5px;
+        }
+    }
 </style>

@@ -204,4 +204,51 @@
       line-height: 1.75rem;
     }
   }
+
+  @media (max-width: 640px) {
+    .hero {
+      min-height: 100svh;
+      padding: 5.5rem 0 3rem;
+    }
+
+    .hero-content {
+      padding: 0 1rem;
+      box-sizing: border-box;
+    }
+
+    .eyebrow span {
+      font-size: 0.8125rem;
+    }
+
+    .hero h1 {
+      margin-bottom: 1rem;
+      font-size: 2.125rem;
+      line-height: 1.15;
+    }
+
+    .hero-description {
+      margin-bottom: 1.75rem;
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+
+    .hero-actions {
+      flex-direction: column;
+      width: 100%;
+    }
+
+    .primary-button,
+    .secondary-button {
+      width: 100%;
+      min-height: 44px;
+      padding: 0.875rem 1.5rem;
+      box-sizing: border-box;
+    }
+  }
+
+  @media (max-width: 400px) {
+    .hero h1 {
+      font-size: 1.875rem;
+    }
+  }
 </style>

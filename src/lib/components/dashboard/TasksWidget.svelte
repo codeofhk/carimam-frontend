@@ -126,4 +126,37 @@
         color: #9ca3af;
         flex-shrink: 0;
     }
+
+    @media (max-width: 640px) {
+        .card-header {
+            padding: 1rem 1rem 0;
+            margin-bottom: 0.75rem;
+        }
+
+        .view-all {
+            min-height: 44px;
+            padding: 0 0.5rem;
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.8125rem;
+        }
+
+        .tasks-list {
+            padding: 0 1rem 1rem;
+        }
+
+        .task-item {
+            min-height: 44px;
+            padding: 0.75rem 0.625rem;
+            box-sizing: border-box;
+        }
+
+        .task-text {
+            font-size: 0.875rem;
+        }
+
+        .task-deadline {
+            font-size: 0.8125rem;
+        }
+    }
 </style>

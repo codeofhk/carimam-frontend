@@ -182,4 +182,74 @@
         padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
     .btn-pri:hover { background: #8C3D20; }
+    @media (max-width: 640px) {
+        .modal-box {
+            width: calc(100vw - 24px);
+            max-height: calc(100vh - 24px);
+            box-sizing: border-box;
+        }
+
+        .modal-head {
+            padding: 14px 16px;
+            gap: 10px;
+        }
+
+        .modal-head h3 {
+            font-size: 16px;
+        }
+
+        .modal-head p {
+            font-size: 13px;
+        }
+
+        .close-btn {
+            min-width: 44px;
+            min-height: 44px;
+            flex-shrink: 0;
+        }
+
+        .modal-body {
+            padding: 16px;
+        }
+
+        .preview-banner {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+            padding: 10px 12px;
+        }
+
+        .form-grid {
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+
+        .field.full {
+            grid-column: auto;
+        }
+
+        .field span {
+            font-size: 13px;
+        }
+
+        .field input,
+        .field select {
+            width: 100%;
+            height: 44px;
+            box-sizing: border-box;
+            font-size: 14px;
+        }
+
+        .modal-foot {
+            flex-direction: column-reverse;
+            gap: 8px;
+        }
+
+        .btn-sec,
+        .btn-pri {
+            width: 100%;
+            min-height: 44px;
+            font-size: 14px;
+        }
+    }
 </style>

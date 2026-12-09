@@ -10,4 +10,13 @@
         font-size: 17px;
         line-height: 1.55;
     }
+
+
+    @media (max-width: 640px) {
+        .intro {
+            margin: 24px 0 20px;
+            font-size: 15px;
+            line-height: 1.55;
+        }
+    }
 </style>

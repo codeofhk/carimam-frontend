@@ -27,4 +27,16 @@
             height: 300px;
         }
     }
+
+    @media (max-width: 640px) {
+        img {
+            height: 220px;
+        }
+    }
+
+    @media (max-width: 400px) {
+        img {
+            height: 190px;
+        }
+    }
 </style>

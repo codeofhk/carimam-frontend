@@ -42,4 +42,28 @@
         font-size: 17px;
         line-height: 1.55;
     }
+
+
+    @media (max-width: 640px) {
+        .values {
+            margin-bottom: 24px;
+        }
+
+        h2 {
+            font-size: 17px;
+        }
+
+        .value {
+            margin-bottom: 18px;
+        }
+
+        h3 {
+            font-size: 16px;
+        }
+
+        p {
+            font-size: 15px;
+            line-height: 1.55;
+        }
+    }
 </style>

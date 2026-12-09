@@ -199,9 +199,20 @@
     }
 
     @media (max-width: 640px) {
+        .impact {
+            padding-bottom: 20px;
+        }
+
         .impact-heading {
-            flex-direction: column;
-            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .impact-value strong {
+            font-size: 20px;
+        }
+
+        .impact-micropt {
+            margin-bottom: 16px;
         }
     }
 </style>

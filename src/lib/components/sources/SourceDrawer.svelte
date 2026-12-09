@@ -857,4 +857,101 @@
 		padding: 6px 11px;
 		font-size: 12.5px;
 	}
+
+	@media (max-width: 640px) {
+		.drawer-panel {
+			width: 100vw;
+			max-width: 100%;
+		}
+
+		.drawer-header {
+			padding: 14px 16px;
+		}
+
+		.drawer-header h2 {
+			font-size: 17px;
+		}
+
+		.btn-close {
+			min-width: 44px;
+			min-height: 44px;
+			flex-shrink: 0;
+		}
+
+		.drawer-body {
+			padding: 14px 16px 24px;
+		}
+
+		.action-bar {
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.btn-primary,
+		.btn-outline {
+			width: 100%;
+			min-height: 44px;
+			font-size: 14px;
+		}
+
+		.card-section {
+			padding: 14px;
+		}
+
+		.section-heading {
+			font-size: 13px;
+		}
+
+		.meta-grid {
+			grid-template-columns: 1fr;
+			gap: 10px;
+		}
+
+		.quality-legend {
+			flex-wrap: wrap;
+			gap: 8px 12px;
+			font-size: 13px;
+		}
+
+		.config-row {
+			flex-direction: column;
+			gap: 2px;
+		}
+
+		.config-val {
+			text-align: left;
+		}
+
+		.job-top {
+			flex-wrap: wrap;
+		}
+
+		.err-toggle {
+			min-height: 44px;
+			font-size: 13px;
+		}
+
+		.err-item {
+			font-size: 13px;
+		}
+
+		.btn-danger-ghost {
+			width: 100%;
+			min-height: 44px;
+			text-align: left;
+			font-size: 13.5px;
+		}
+
+		.confirm-actions {
+			flex-direction: column-reverse;
+			gap: 8px;
+		}
+
+		.confirm-actions .btn-outline,
+		.confirm-actions .btn-danger {
+			width: 100%;
+			min-height: 44px;
+			font-size: 13.5px;
+		}
+	}
 </style>

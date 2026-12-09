@@ -131,4 +131,20 @@
         font-size: 12px;
         color: #6b655e;
     }
+    @media (max-width: 640px) {
+        .view-card {
+            padding: 14px;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        .card-head p,
+        .empty-msg {
+            font-size: 13px;
+        }
+
+        .chart-wrap {
+            height: 190px;
+        }
+    }
 </style>

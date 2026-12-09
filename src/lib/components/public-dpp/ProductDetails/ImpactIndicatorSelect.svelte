@@ -92,7 +92,17 @@
 
     @media (max-width: 640px) {
         .select-wrap {
-            width: min(100%, 320px);
+            width: 100%;
+        }
+
+        .select-button {
+            min-height: 44px;
+            font-size: 14px;
+        }
+
+        .options button {
+            min-height: 44px;
+            font-size: 14px;
         }
     }
 </style>

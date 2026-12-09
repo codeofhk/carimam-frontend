@@ -475,4 +475,97 @@
             padding-right: 16px;
         }
     }
+
+    @media (max-width: 640px) {
+        .drawer {
+            width: 100vw;
+            max-width: 100%;
+        }
+
+        .drawer-header {
+            padding: 16px;
+            gap: 12px;
+        }
+
+        h2 {
+            font-size: 17px;
+            line-height: 1.3;
+        }
+
+        .subline {
+            flex-wrap: wrap;
+            font-size: 13px;
+        }
+
+        .icon-button {
+            min-width: 44px;
+            min-height: 44px;
+            flex-shrink: 0;
+        }
+
+        .drawer-body {
+            padding: 16px 16px 24px;
+        }
+
+        .section-heading {
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .section-title {
+            font-size: 14px;
+        }
+
+        .count {
+            font-size: 13px;
+        }
+
+        select {
+            min-height: 44px;
+            font-size: 14px;
+        }
+
+        .process-name {
+            font-size: 13.5px;
+        }
+
+        .process-meta {
+            font-size: 13px;
+        }
+
+        .factor-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .factor-label,
+        .summary-label {
+            font-size: 13px;
+        }
+
+        .factor-value span,
+        .summary-value small,
+        .summary-status {
+            font-size: 13px;
+        }
+
+        .summary-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .summary-grid > div + div {
+            border-left: 0;
+            border-top: 1px solid #e8eaed;
+        }
+
+        .add-button {
+            min-height: 44px;
+            padding: 0 12px;
+            font-size: 13px;
+        }
+
+        .muted,
+        .loading-panel {
+            font-size: 13px;
+        }
+    }
 </style>

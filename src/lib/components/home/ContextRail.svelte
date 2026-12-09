@@ -570,4 +570,65 @@
             position: static;
         }
     }
+
+    @media (max-width: 640px) {
+        .rail-card {
+            padding: 14px;
+            box-sizing: border-box;
+        }
+
+        .accent-link {
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            font-size: 13px;
+        }
+
+        .release-meta,
+        .empty-txt,
+        .project-name,
+        .project-target,
+        .status-pill,
+        .contact-name,
+        .contact-role,
+        .quality-grid {
+            font-size: 13px;
+        }
+
+        .rail-btn {
+            width: 100%;
+            min-height: 44px;
+            justify-content: center;
+            box-sizing: border-box;
+            font-size: 13.5px;
+        }
+
+        .mail-btn {
+            min-width: 44px;
+            min-height: 44px;
+        }
+
+        .slideover {
+            width: 100vw;
+            max-width: 100%;
+        }
+
+        .slideover-head,
+        .slideover-body {
+            padding: 14px 16px;
+        }
+
+        .close-btn {
+            min-width: 44px;
+            min-height: 44px;
+            flex-shrink: 0;
+        }
+    }
+
+    @media (max-width: 400px) {
+        .quality-grid {
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+    }
 </style>

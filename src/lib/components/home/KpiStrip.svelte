@@ -147,4 +147,27 @@
             grid-template-columns: 1fr;
         }
     }
+
+    @media (max-width: 640px) {
+        .kpi-strip {
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .kpi-card {
+            padding: 14px;
+            box-sizing: border-box;
+        }
+
+        .kpi-label,
+        .kpi-unit,
+        .kpi-meta,
+        .delta-badge {
+            font-size: 13px;
+        }
+
+        .kpi-value {
+            font-size: 22px;
+        }
+    }
 </style>

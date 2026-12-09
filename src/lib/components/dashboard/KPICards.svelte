@@ -157,4 +157,29 @@
         font-weight: 400;
         margin-left: 0.25rem;
     }
+
+    @media (max-width: 640px) {
+        .kpi-grid {
+            grid-template-columns: 1fr;
+            gap: 0.875rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .kpi-card {
+            padding: 1.125rem;
+            box-sizing: border-box;
+        }
+
+        .kpi-title {
+            font-size: 0.8125rem;
+        }
+
+        .kpi-value {
+            font-size: 1.625rem;
+        }
+
+        .kpi-change {
+            font-size: 0.8125rem;
+        }
+    }
 </style>

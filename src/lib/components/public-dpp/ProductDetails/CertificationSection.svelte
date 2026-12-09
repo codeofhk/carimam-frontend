@@ -20,4 +20,11 @@
         gap: 30px;
         padding-bottom: 30px;
     }
+
+    @media (max-width: 640px) {
+        .certifications {
+            gap: 20px;
+            padding-bottom: 20px;
+        }
+    }
 </style>

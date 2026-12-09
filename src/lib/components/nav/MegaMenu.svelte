@@ -111,4 +111,26 @@
   .category-link:hover {
     color: var(--color-carbon-green);
   }
+  @media (max-width: 640px) {
+    .mega-menu {
+      margin: 0 0.75rem;
+      padding: 1.25rem;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+      max-height: 75vh;
+      overflow-y: auto;
+      box-sizing: border-box;
+    }
+
+    .category-title {
+      font-size: 0.8125rem;
+    }
+
+    .category-link {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      font-size: 0.9375rem;
+    }
+  }
 </style>

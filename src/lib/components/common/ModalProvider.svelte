@@ -268,4 +268,45 @@
   .submit-button:hover {
     background-color: var(--color-primary);
   }
+
+  @media (max-width: 640px) {
+    .modal-container {
+      padding: 0.75rem;
+      box-sizing: border-box;
+    }
+
+    .modal {
+      max-width: 100%;
+      max-height: calc(100vh - 1.5rem);
+      overflow-y: auto;
+      padding: 1.375rem 1.125rem;
+      box-sizing: border-box;
+    }
+
+    .modal h2 {
+      font-size: 1.25rem;
+      line-height: 1.3;
+      padding-right: 2.5rem;
+    }
+
+    .modal-description {
+      margin-bottom: 1.125rem;
+      font-size: 0.875rem;
+    }
+
+    .close-button {
+      top: 0.75rem;
+      right: 0.75rem;
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    .form-field input {
+      min-height: 44px;
+    }
+
+    .submit-button {
+      min-height: 44px;
+    }
+  }
 </style>

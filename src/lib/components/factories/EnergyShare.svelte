@@ -106,4 +106,24 @@
         color: #8a8f97;
         font-size: 11px;
     }
+    @media (max-width: 640px) {
+        .group-title {
+            padding: 10px 12px 0;
+            font-size: 13px;
+        }
+
+        .share-row {
+            padding: 10px 12px 12px;
+        }
+
+        .row-top {
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 13.5px;
+        }
+
+        .empty {
+            font-size: 13px;
+        }
+    }
 </style>

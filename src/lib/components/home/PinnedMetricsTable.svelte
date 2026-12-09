@@ -197,4 +197,39 @@
         background: #fbeae6;
         color: #b65335;
     }
+
+    @media (max-width: 640px) {
+        .pinned-section {
+            margin-top: 20px;
+        }
+
+        .section-header {
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .outline-link {
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            font-size: 13px;
+        }
+
+        .table-card {
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        th,
+        td,
+        .cat-cell,
+        .evo-badge {
+            font-size: 13px;
+        }
+
+        th,
+        td {
+            padding: 10px 12px;
+        }
+    }
 </style>

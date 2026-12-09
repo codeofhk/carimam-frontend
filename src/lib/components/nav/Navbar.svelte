@@ -247,4 +247,35 @@
       display: block;
     }
   }
+
+  @media (max-width: 640px) {
+    .site-header {
+      padding: 0.75rem 0;
+    }
+
+    .nav {
+      padding: 0 1rem;
+      box-sizing: border-box;
+    }
+
+    .actions {
+      gap: 0.5rem;
+    }
+
+    .demo-button {
+      min-height: 44px;
+      padding: 0.5rem 1rem;
+    }
+  }
+
+  @media (max-width: 400px) {
+    .logo {
+      font-size: 1.125rem;
+    }
+
+    .demo-button {
+      padding: 0.5rem 0.875rem;
+      font-size: 0.8125rem;
+    }
+  }
 </style>

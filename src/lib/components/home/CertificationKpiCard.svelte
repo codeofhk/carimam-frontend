@@ -184,4 +184,36 @@
         border-radius: 9999px;
         background: #3d7a5a;
     }
+
+    @media (max-width: 640px) {
+        .view-card {
+            padding: 14px;
+            min-height: auto;
+            box-sizing: border-box;
+        }
+
+        .card-head p,
+        .empty-sub,
+        .cert-count,
+        .bar-label {
+            font-size: 13px;
+        }
+
+        .cta-btn {
+            width: 100%;
+            min-height: 44px;
+            justify-content: center;
+            box-sizing: border-box;
+            font-size: 13.5px;
+        }
+
+        .cert-top {
+            flex-wrap: wrap;
+            gap: 4px 10px;
+        }
+
+        .cert-pct {
+            font-size: 24px;
+        }
+    }
 </style>

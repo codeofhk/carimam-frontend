@@ -304,4 +304,40 @@
       display: none;
     }
   }
+
+
+  @media (max-width: 640px) {
+    .supply-chain {
+      padding: 3rem 0;
+    }
+
+    .container {
+      width: calc(100% - 2rem);
+    }
+
+    .supply-chain-grid {
+      gap: 2rem;
+    }
+
+    .supply-chain h2 {
+      margin-bottom: 1rem;
+      font-size: 1.625rem;
+      line-height: 1.2;
+    }
+
+    .supplier-table {
+      min-width: 0;
+    }
+
+    .supplier-table th,
+    .supplier-table td {
+      padding: 0.75rem;
+      font-size: 0.875rem;
+    }
+
+    .quality-card {
+      padding: 1.25rem;
+      box-sizing: border-box;
+    }
+  }
 </style>

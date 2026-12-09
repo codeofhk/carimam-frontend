@@ -817,10 +817,108 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	@media (max-width: 600px) {
+	@media (max-width: 640px) {
+		.modal-backdrop {
+			padding: 12px;
+		}
+
+		.modal-card {
+			width: 100%;
+			max-height: calc(100vh - 24px);
+			box-sizing: border-box;
+		}
+
+		.modal-header {
+			padding: 14px 16px 12px;
+		}
+
+		.modal-header h2 {
+			font-size: 16px;
+		}
+
+		.btn-close {
+			min-width: 44px;
+			min-height: 44px;
+			flex-shrink: 0;
+		}
+
+		.tab-bar {
+			padding: 0 16px;
+			overflow-x: auto;
+		}
+
+		.tab-btn {
+			min-height: 44px;
+			padding: 10px 12px;
+			white-space: nowrap;
+			flex-shrink: 0;
+		}
+
+		.modal-body {
+			padding: 16px;
+		}
+
 		.form-row-2,
 		.connector-grid {
 			grid-template-columns: 1fr;
 		}
+
+		.field-label {
+			font-size: 13px;
+		}
+
+		.field input,
+		.field select {
+			width: 100%;
+			min-height: 44px;
+			box-sizing: border-box;
+			font-size: 14px;
+		}
+
+		.link-btn {
+			min-height: 44px;
+			display: inline-flex;
+			align-items: center;
+			font-size: 13px;
+		}
+
+		.dropzone {
+			padding: 20px 14px;
+		}
+
+		.file-picked {
+			flex-wrap: wrap;
+		}
+
+		.connector-tile {
+			min-height: 44px;
+		}
+
+		.tile-desc {
+			font-size: 13px;
+		}
+
+		.result-head {
+			flex-direction: column;
+			gap: 4px;
+		}
+
+		.result-errors {
+			font-size: 13px;
+		}
+
+		.modal-footer {
+			flex-direction: column-reverse;
+			gap: 8px;
+		}
+
+		.btn-primary,
+		.btn-outline {
+			width: 100%;
+			min-height: 44px;
+			font-size: 14px;
+		}
 	}
+
+	
 </style>

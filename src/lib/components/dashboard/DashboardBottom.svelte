@@ -14,4 +14,11 @@
         grid-template-columns: 1fr 1fr;
         gap: 1.25rem;
     }
+
+    @media (max-width: 640px) {
+        .bottom-grid {
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
+    }
 </style>

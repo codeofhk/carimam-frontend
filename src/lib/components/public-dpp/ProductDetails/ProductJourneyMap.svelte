@@ -321,4 +321,13 @@
         min-height: 255px;
         color: #777;
     }
+
+    @media (max-width: 640px) {
+        .map-card,
+        .loading {
+            min-height: 210px;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+    }
 </style>

@@ -251,4 +251,31 @@
 		margin: 0;
 		font-size: 13px;
 	}
+
+
+	@media (max-width: 640px) {
+		.table-card {
+			max-width: 100%;
+			box-sizing: border-box;
+		}
+
+		.jobs-table thead th,
+		.jobs-table tbody td {
+			padding: 10px 12px;
+		}
+
+		.jobs-table thead th,
+		.domain-pill,
+		.status-badge,
+		.err-count {
+			font-size: 13px;
+		}
+
+		.btn-link {
+			min-height: 44px;
+			display: inline-flex;
+			align-items: center;
+			font-size: 13px;
+		}
+	}
 </style>

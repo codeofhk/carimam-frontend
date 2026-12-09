@@ -372,4 +372,55 @@
       padding: 1.5rem;
     }
   }
+
+  @media (max-width: 640px) {
+    .dpp-section {
+      padding: 3rem 0;
+    }
+
+    .dpp-container {
+      width: min(100% - 2rem, 72rem);
+      gap: 2rem;
+    }
+
+    .dpp-badge {
+      font-size: 0.8125rem;
+    }
+
+    .dpp-copy h2 {
+      font-size: 1.75rem;
+      line-height: 1.2;
+    }
+
+    .passport-card {
+      padding: 1.25rem;
+      box-sizing: border-box;
+    }
+
+    .visibility-button {
+      min-height: 44px;
+      padding: 0.5rem 1rem;
+      font-size: 0.8125rem;
+    }
+
+    .label {
+      font-size: 0.8125rem;
+    }
+
+    .icon-button {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+
+  @media (max-width: 400px) {
+    .dpp-copy h2 {
+      font-size: 1.5rem;
+    }
+
+    .metrics {
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+  }
 </style>

@@ -319,4 +319,70 @@
             grid-column: auto;
         }
     }
+
+    @media (max-width: 640px) {
+        .modal {
+            width: calc(100vw - 24px);
+            max-height: calc(100vh - 24px);
+            box-sizing: border-box;
+        }
+
+        .modal-header,
+        .modal-footer {
+            padding: 14px 16px;
+        }
+
+        .modal-header {
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        p {
+            font-size: 13px;
+        }
+
+        .close {
+            min-width: 44px;
+            min-height: 44px;
+            flex-shrink: 0;
+        }
+
+        .modal-body {
+            padding: 16px;
+        }
+
+        .form-grid.two {
+            grid-template-columns: 1fr;
+        }
+
+        label.full {
+            grid-column: auto;
+        }
+
+        label span {
+            font-size: 13px;
+        }
+
+        input,
+        select {
+            height: 44px;
+            font-size: 14px;
+        }
+
+        .error {
+            font-size: 13px;
+        }
+
+        .modal-footer {
+            flex-direction: column-reverse;
+            gap: 8px;
+        }
+
+        .secondary,
+        .primary {
+            width: 100%;
+            height: 44px;
+            font-size: 14px;
+        }
+    }
 </style>

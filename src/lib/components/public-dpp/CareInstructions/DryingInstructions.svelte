@@ -35,4 +35,20 @@
             grid-template-columns: 1fr;
         }
     }
+
+
+    @media (max-width: 640px) {
+        .care-group {
+            margin-bottom: 26px;
+        }
+
+        h2 {
+            margin-bottom: 16px;
+            font-size: 17px;
+        }
+
+        .grid {
+            gap: 20px;
+        }
+    }
 </style>

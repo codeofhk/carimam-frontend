@@ -37,4 +37,23 @@
         font-size: 17px;
         line-height: 1.55;
     }
+
+    @media (max-width: 640px) {
+        .about-brand {
+            padding-top: 24px;
+        }
+
+        .closing {
+            padding: 8px 0 28px;
+        }
+
+        .closing h2 {
+            font-size: 17px;
+        }
+
+        .closing p {
+            font-size: 15px;
+            line-height: 1.55;
+        }
+    }
 </style>

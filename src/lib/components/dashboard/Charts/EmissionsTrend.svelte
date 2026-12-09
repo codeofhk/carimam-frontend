@@ -121,4 +121,27 @@
         height: 10px;
         border-radius: 50%;
     }
+
+    @media (max-width: 640px) {
+        .chart-container {
+            height: auto;
+            max-width: 100%;
+        }
+
+        canvas {
+            display: block;
+            height: 210px;
+            max-width: 100%;
+        }
+
+        .legend {
+            flex-wrap: wrap;
+            gap: 0.625rem 1rem;
+            margin-top: 0.75rem;
+        }
+
+        .legend-item {
+            font-size: 0.8125rem;
+        }
+    }
 </style>

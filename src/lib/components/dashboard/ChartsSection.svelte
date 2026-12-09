@@ -41,4 +41,23 @@
     .chart-card.large {
         grid-row: span 2;
     }
+
+    @media (max-width: 640px) {
+        .charts-section {
+            grid-template-columns: 1fr;
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .chart-card {
+            padding: 1rem;
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        .chart-card.large {
+            grid-row: auto;
+        }
+    }
 </style>

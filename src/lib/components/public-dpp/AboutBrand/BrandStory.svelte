@@ -22,4 +22,19 @@
         font-size: 17px;
         line-height: 1.55;
     }
+
+    @media (max-width: 640px) {
+        .story {
+            margin-bottom: 22px;
+        }
+
+        h2 {
+            font-size: 17px;
+        }
+
+        p {
+            font-size: 15px;
+            line-height: 1.55;
+        }
+    }
 </style>

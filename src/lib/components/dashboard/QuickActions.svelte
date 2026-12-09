@@ -105,4 +105,32 @@
         font-weight: 500;
         color: #374151;
     }
+
+    @media (max-width: 640px) {
+        .card-header {
+            padding: 1rem 1rem 0;
+            margin-bottom: 0.75rem;
+        }
+
+        .actions-grid {
+            padding: 0 1rem 1rem;
+            gap: 0.625rem;
+        }
+
+        .action-item {
+            min-height: 44px;
+            padding: 0.875rem 0.625rem;
+            text-align: center;
+        }
+
+        .action-item span {
+            font-size: 0.8125rem;
+        }
+    }
+
+    @media (max-width: 400px) {
+        .actions-grid {
+            grid-template-columns: 1fr;
+        }
+    }
 </style>

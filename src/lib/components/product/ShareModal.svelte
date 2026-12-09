@@ -509,4 +509,72 @@
 		width: 15px;
 		height: 15px;
 	}
+
+	@media (max-width: 640px) {
+		.modal {
+			width: calc(100vw - 24px);
+			max-height: calc(100vh - 24px);
+			overflow-y: auto;
+			box-sizing: border-box;
+		}
+
+		.modal-header {
+			padding: 14px 16px;
+			gap: 10px;
+		}
+
+		.sub {
+			font-size: 13px;
+		}
+
+		.close-btn {
+			min-width: 44px;
+			min-height: 44px;
+			flex-shrink: 0;
+		}
+
+		.modal-body {
+			padding: 16px;
+			gap: 14px;
+		}
+
+		.error-banner,
+		.vis-desc,
+		.warning-box {
+			font-size: 13px;
+		}
+
+		.visibility-row {
+			align-items: center;
+			gap: 12px;
+		}
+
+		.toggle-switch {
+			min-width: 48px;
+			min-height: 28px;
+		}
+
+		.link-row {
+			flex-wrap: wrap;
+		}
+
+		.link-input {
+			flex: 1 1 100%;
+			height: 44px;
+			font-size: 13px;
+		}
+
+		.icon-action {
+			flex: 1;
+			min-width: 44px;
+			height: 44px;
+		}
+
+		.btn-download {
+			width: 100%;
+			min-height: 44px;
+			justify-content: center;
+			font-size: 13.5px;
+		}
+	}
 </style>

@@ -75,4 +75,28 @@
         font-size: 11px;
         font-weight: 700;
     }
+
+    @media (max-width: 640px) {
+        .footer {
+            padding: 32px 16px 40px;
+        }
+
+        .powered {
+            margin-bottom: 14px;
+        }
+
+        .footer a {
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            padding: 0 8px;
+        }
+
+        .certifications {
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 20px;
+            font-size: 13px;
+        }
+    }
 </style>
